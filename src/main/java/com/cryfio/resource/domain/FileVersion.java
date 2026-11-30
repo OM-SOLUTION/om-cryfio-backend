@@ -166,6 +166,18 @@ public class FileVersion {
         this.status = FileVersionStatus.ACTIVE;
         this.activatedAt = Objects.requireNonNull(activatedAt, "Activation time is required");
     }
+    public void activateFinalCopy(String finalObjectKey,Instant activatedAt){
+        if(this.status != FileVersionStatus.PENDING_UPLOAD){
+            throw new IllegalArgumentException("Only a pending upload can be activated");
+        }
+        if(finalObjectKey == null || finalObjectKey.isBlank() || finalObjectKey.length() > 255){
+            throw new IllegalArgumentException("Final storage object key is invalid");
+        }
+        Instant activationTime = Objects.requireNonNull(activatedAt,"Activation time is required");
+        this.storageObjectKey = finalObjectKey;
+        this.status = FileVersionStatus.ACTIVE;
+        this.activatedAt = activationTime;
+    }
 
     @PrePersist
     private void onCreate() {

@@ -93,6 +93,18 @@ public class GarageUploadUrlService {
             throw new IllegalStateException("Could not read uploaded ciphertext from Garage", exception);
         }
     }
+    public void copyObject(String sourceObjectKey,String destinationObjectKey){
+        String bucket = garageStorageProperties.getBucket();
+
+        garageS3Client.copyObject(
+                CopyObjectRequest.builder()
+                        .sourceBucket(bucket)
+                        .sourceKey(sourceObjectKey)
+                        .destinationBucket(bucket)
+                        .destinationKey(destinationObjectKey)
+                        .build()
+        );
+    }
     private PreparedUpload prepareSinglePartUpload(String storageObjectKey, long encryptedSizeBytes, Instant expiresAt) {
         PutObjectRequest putObjectRequest =
                 PutObjectRequest.builder()

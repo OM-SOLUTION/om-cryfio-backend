@@ -2,6 +2,8 @@ package com.cryfio.resource.repository;
 
 import com.cryfio.resource.domain.FileVersion;
 import com.cryfio.resource.domain.FileVersionStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -24,4 +26,12 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
     long sumEncryptedBytesByOwnerAndStatusIn(@Param("ownerAccountId") UUID ownerAccountId, @Param("statuses") Collection<FileVersionStatus> statuses);
     Optional<FileVersion> findByIdAndResource_Owner_Id(UUID versionId,UUID ownerAccountId);
     Optional<FileVersion> findByResource_IdAndStatus(UUID resourceId,FileVersionStatus status);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT fileVersion
+        FROM FileVersion  fileVersion
+        WHERE fileVersion.id = :versionId
+        AND fileVersion.resource.owner.id = :ownerAccountId
+    """)
+    Optional<FileVersion> findForCompletion(@Param("versionId") UUID versionId,@Param("ownerAccountId") UUID ownerAccountId);
 }
