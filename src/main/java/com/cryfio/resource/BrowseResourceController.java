@@ -1,0 +1,38 @@
+package com.cryfio.resource;
+
+import com.cryfio.authentication.session.AuthenticatedSession;
+import com.cryfio.common.api.ApiResponse;
+import com.cryfio.resource.dto.*;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/v1/resources")
+public class BrowseResourceController {
+    private final BrowseResourceService browseResourceService;
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<BrowseResourceResponse>>> browse(
+            @AuthenticationPrincipal AuthenticatedSession currentSession,
+            @RequestParam(required = false)UUID parentFolderId
+    ){
+        List<BrowseResourceResponse> result = browseResourceService.browse(
+                currentSession.accountId(),
+                parentFolderId
+        );
+        return ResponseEntity.ok(ApiResponse.success(
+                HttpStatus.OK.value(),
+                "RESOURCES_RETRIEVED",
+                "Resources retrieved successfully",
+                result
+        ));
+    }
+}
