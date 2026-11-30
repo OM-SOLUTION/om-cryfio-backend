@@ -27,7 +27,7 @@ public class GarageStorageConfiguration {
     @Bean
     public S3Presigner garageS3Presigner(GarageStorageProperties properties) {
         return S3Presigner.builder()
-                .endpointOverride(URI.create(properties.getEndpoint()))
+                .endpointOverride(URI.create(properties.getPresignerEndpoint()))
                 .region(Region.of(properties.getRegion()))
                 .credentialsProvider(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(properties.getAccessKey(),properties.getSecretKey())
