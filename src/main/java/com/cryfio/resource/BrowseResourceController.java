@@ -19,6 +19,7 @@ import java.util.UUID;
 public class BrowseResourceController {
     private final BrowseResourceService browseResourceService;
     private final RenameResourceService renameResourceService;
+    private final MoveResourceService moveResourceService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<BrowseResourceResponse>>> browse(
@@ -47,6 +48,20 @@ public class BrowseResourceController {
                 HttpStatus.OK.value(),
                 "RESOURCE_RENAMED",
                 "Resource renamed successfully",
+                result
+        ));
+    }
+    @PatchMapping("/{resourceId}/parent")
+    public ResponseEntity<ApiResponse<MoveResourceResponse>> move(
+            @AuthenticationPrincipal AuthenticatedSession currentSession,
+            @PathVariable UUID resourceId,
+            @RequestBody MoveResourceRequest request
+    ){
+        MoveResourceResponse result = moveResourceService.move(currentSession.accountId(),resourceId,request);
+        return ResponseEntity.ok(ApiResponse.success(
+                HttpStatus.OK.value(),
+                "RESOURCE_MOVED",
+                "Resource moved successfully",
                 result
         ));
     }

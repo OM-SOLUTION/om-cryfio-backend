@@ -97,6 +97,13 @@ public class Resource {
 
         }
     }
+    public void moveTo(Resource newParentFolder,Account modifiedBy){
+        if(newParentFolder != null && newParentFolder.getResourceType() != ResourceType.FOLDER){
+            throw new IllegalArgumentException("The destination must be a folder");
+        }
+        this.parentFolder = newParentFolder;
+        this.modifiedBy = Objects.requireNonNull(modifiedBy,"Modifier is required");
+    }
 
     private static String normalizeName(String name) {
         if (name == null) {
