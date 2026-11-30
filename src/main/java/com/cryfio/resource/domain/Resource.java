@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -76,8 +77,25 @@ public class Resource {
     public static Resource createFolder(Account owner, Resource parentFolder, String name) {
         return new Resource(ResourceType.FOLDER, owner, owner, parentFolder, name,null);
     }
+
     public static Resource createFile(Account owner, Account createdBy,Resource parentFolder, String name, String fileExtension) {
         return new Resource(ResourceType.FILE, owner, createdBy, parentFolder, name, normalizeFileExtension(fileExtension));
+    }
+
+    public void rename(String newName,Account modifiedBy){
+        String normalizedName = normalizeName(newName);
+        this.name = normalizedName;
+        this.modifiedBy = Objects.requireNonNull(modifiedBy,"Modifier is required");
+        if(this.resourceType == ResourceType.FILE){
+            int finalDot = normalizedName.lastIndexOf('.');
+            if(finalDot <= 0 || finalDot == normalizedName.length() - 1){
+                this.fileExtension = null;
+            } else {
+                this.fileExtension = normalizedName.substring(finalDot+1)
+                        .toLowerCase(Locale.ROOT);
+            }
+
+        }
     }
 
     private static String normalizeName(String name) {

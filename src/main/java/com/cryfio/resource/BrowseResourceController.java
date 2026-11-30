@@ -18,6 +18,7 @@ import java.util.UUID;
 @RequestMapping("/api/v1/resources")
 public class BrowseResourceController {
     private final BrowseResourceService browseResourceService;
+    private final RenameResourceService renameResourceService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<BrowseResourceResponse>>> browse(
@@ -32,6 +33,20 @@ public class BrowseResourceController {
                 HttpStatus.OK.value(),
                 "RESOURCES_RETRIEVED",
                 "Resources retrieved successfully",
+                result
+        ));
+    }
+    @PatchMapping("/{resourceId}/name")
+    public ResponseEntity<ApiResponse<RenameResourceResponse>> rename(
+            @AuthenticationPrincipal AuthenticatedSession currentSession,
+            @PathVariable UUID resourceId,
+            @Valid @RequestBody RenameResourceRequest request
+    ){
+        RenameResourceResponse result = renameResourceService.rename(currentSession.accountId(),resourceId,request);
+        return ResponseEntity.ok(ApiResponse.success(
+                HttpStatus.OK.value(),
+                "RESOURCE_RENAMED",
+                "Resource renamed successfully",
                 result
         ));
     }
