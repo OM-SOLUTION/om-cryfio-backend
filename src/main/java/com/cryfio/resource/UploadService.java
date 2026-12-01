@@ -36,6 +36,11 @@ public class UploadService {
 
     @Transactional
     public InitializeUploadResponse initializeUpload(UUID accountId, InitializeUploadRequest request) {
+        byte[] ciphertextSha256 = Base64ValueDecoder.decodeExactly(
+                request.ciphertextSha256(),
+                "ciphertextSha256",
+                32
+        );
         Account uploader = accountRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
         Resource parentFolder = findDestinationFolder(request.parentFolderId(), accountId);
@@ -56,6 +61,9 @@ public class UploadService {
                 storageObjectKey,
                 request.encryptedSizeBytes()
         );
+        if(preparedUpload.multipart()){
+            abortMultipartUploadAfterRollback(storageObjectKey,preparedUpload.multipartUploadId());
+        }
         FileVersion fileVersion = FileVersion.createPending(
                 file,
                 1,
@@ -63,7 +71,7 @@ public class UploadService {
                 preparedUpload.expiresAt(),
                 request.plaintextSizeBytes(),
                 request.encryptedSizeBytes(),
-                Base64ValueDecoder.decodeExactly(request.ciphertextSha256(), "ciphertextSha256", 32),
+                ciphertextSha256,
                 request.chunkCount(),
                 uploader
         );
@@ -125,7 +133,12 @@ public class UploadService {
             throw exception;
         }
         if (!ciphertextMatches) {
-            throw new ApiException(ErrorCode.CONFLICT, "Uploaded ciphertext size or SHA-256 does not match");
+            try{
+                garageUploadUrlService.deleteObject(finalObjectKey);
+            } catch ( RuntimeException exception) {
+                log.warn("Could not delete failed verification object: {}", finalObjectKey, exception);
+            }
+            throw new ApiException(ErrorCode.CONFLICT,"Uploaded ciphertext size or SHA-256 does not match");
         }
 
         Instant activatedAt = Instant.now();
@@ -175,6 +188,24 @@ public class UploadService {
             }
         }
 
+    }
+    private void abortMultipartUploadAfterRollback(String storageObjectKey,String uploadId){
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status){
+                        if(status != TransactionSynchronization.STATUS_ROLLED_BACK){
+                            return;
+                        }
+                        try {
+                            garageUploadUrlService.abortMultipartUpload(storageObjectKey,uploadId);
+                        } catch (RuntimeException exception) {
+                            log.warn("Could not abort multipart upload for object: {}", storageObjectKey, exception);
+                        }
+                    }
+
+                }
+        );
     }
     private void deleteTemporaryObjectAfterCommit(String temporaryObjectKey){
         TransactionSynchronizationManager.registerSynchronization(

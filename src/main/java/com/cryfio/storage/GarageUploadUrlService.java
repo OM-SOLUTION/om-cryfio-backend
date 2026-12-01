@@ -1,5 +1,6 @@
 package com.cryfio.storage;
 
+import com.cryfio.common.exception.ApiException;
 import com.cryfio.config.GarageStorageProperties;
 import com.cryfio.resource.dto.CompleteUploadRequest;
 import lombok.RequiredArgsConstructor;
@@ -25,12 +26,19 @@ public class GarageUploadUrlService {
     public static final long MULTIPART_PART_SIZE_BYTES = 16L * 1024L * 1024L;
     private static final Duration UPLOAD_URL_TTL = Duration.ofMinutes(15);
     private static final Duration DOWNLOAD_URL_TTL = Duration.ofMinutes(15);
+    private static final int MAX_MULTIPART_PARTS = 10_000;
 
     private final S3Client garageS3Client;
     private final S3Presigner garageS3Presigner;
     private final GarageStorageProperties garageStorageProperties;
 
+
     public PreparedUpload prepareUpload(String storageObjectKey, long encryptedSizeBytes) {
+        if(encryptedSizeBytes <= 0)
+            throw new IllegalArgumentException("Encrypted size must be greater than zero");
+        long partCount = ((encryptedSizeBytes - 1) / MULTIPART_PART_SIZE_BYTES) + 1;
+        if(partCount > MAX_MULTIPART_PARTS)
+            throw new IllegalArgumentException("Encrypted upload requires more than 10,000 parts");
         Instant expiresAt = Instant.now().plus(UPLOAD_URL_TTL);
 
         if (encryptedSizeBytes <= MULTIPART_PART_SIZE_BYTES) {
@@ -93,6 +101,15 @@ public class GarageUploadUrlService {
             throw new IllegalStateException("Could not read uploaded ciphertext from Garage", exception);
         }
     }
+    public void abortMultipartUpload(String storageObjectKey,String uploadId){
+        garageS3Client.abortMultipartUpload(
+                AbortMultipartUploadRequest.builder()
+                        .bucket(garageStorageProperties.getBucket())
+                        .key(storageObjectKey)
+                        .uploadId(uploadId)
+                        .build()
+        );
+    }
     public void copyObject(String sourceObjectKey,String destinationObjectKey){
         String bucket = garageStorageProperties.getBucket();
 
@@ -133,55 +150,72 @@ public class GarageUploadUrlService {
         );
     }
 
-    private PreparedUpload prepareMultipartUpload(String storageObjectKey, long encryptedSizeBytes, Instant expiresAt) {
+    private PreparedUpload prepareMultipartUpload(
+            String storageObjectKey,
+            long encryptedSizeBytes,
+            Instant expiresAt
+    ) {
         CreateMultipartUploadResponse multipartUpload = garageS3Client.createMultipartUpload(
                 CreateMultipartUploadRequest.builder()
                                 .bucket(garageStorageProperties.getBucket())
                                 .key(storageObjectKey)
                                 .build());
 
-        String multipartUploadId = multipartUpload.uploadId();
+        String uploadId  = multipartUpload.uploadId();
 
-        if (multipartUploadId == null || multipartUploadId.isBlank()) {
+        if (uploadId == null || uploadId.isBlank()) {
             throw new IllegalStateException("Garage did not return a multipart upload ID");
         }
 
-        int partCount = Math.toIntExact(((encryptedSizeBytes - 1) / MULTIPART_PART_SIZE_BYTES) + 1);
+        try{
+            int partCount = Math.toIntExact(((encryptedSizeBytes - 1) / MULTIPART_PART_SIZE_BYTES) + 1);
 
-        List<UploadPartUrl> uploadParts = new ArrayList<>(partCount);
+            List<UploadPartUrl> uploadParts = new ArrayList<>(partCount);
 
-        for (int partNumber = 1;
-             partNumber <= partCount;
-             partNumber++) {
+            for (int partNumber = 1;
+                 partNumber <= partCount;
+                 partNumber++) {
 
-            long expectedSizeBytes = expectedPartSize(
-                    encryptedSizeBytes,
-                    partNumber
+                long expectedSizeBytes = expectedPartSize(
+                        encryptedSizeBytes,
+                        partNumber
+                );
+
+                UploadPartRequest uploadPartRequest =
+                        UploadPartRequest.builder()
+                                .bucket(garageStorageProperties.getBucket())
+                                .key(storageObjectKey)
+                                .uploadId(uploadId)
+                                .partNumber(partNumber)
+                                .build();
+
+                PresignedUploadPartRequest presignedRequest = garageS3Presigner.presignUploadPart(
+                        UploadPartPresignRequest.builder()
+                                .signatureDuration(UPLOAD_URL_TTL)
+                                .uploadPartRequest(uploadPartRequest)
+                                .build());
+
+                uploadParts.add(new UploadPartUrl(partNumber, expectedSizeBytes, presignedRequest.url().toString()));
+            }
+
+            return new PreparedUpload(
+                    true,
+                    uploadId,
+                    expiresAt,
+                    List.copyOf(uploadParts)
             );
-
-            UploadPartRequest uploadPartRequest =
-                    UploadPartRequest.builder()
-                            .bucket(garageStorageProperties.getBucket())
-                            .key(storageObjectKey)
-                            .uploadId(multipartUploadId)
-                            .partNumber(partNumber)
-                            .build();
-
-            PresignedUploadPartRequest presignedRequest = garageS3Presigner.presignUploadPart(
-                    UploadPartPresignRequest.builder()
-                                    .signatureDuration(UPLOAD_URL_TTL)
-                                    .uploadPartRequest(uploadPartRequest)
-                                    .build());
-
-            uploadParts.add(new UploadPartUrl(partNumber, expectedSizeBytes, presignedRequest.url().toString()));
+        } catch (RuntimeException exception) {
+            try{
+                abortMultipartUpload(storageObjectKey,uploadId);
+            }catch (RuntimeException cleanupException){
+                exception.addSuppressed(cleanupException);
+            }
+            throw exception;
         }
 
-        return new PreparedUpload(
-                true,
-                multipartUploadId,
-                expiresAt,
-                List.copyOf(uploadParts)
-        );
+
+
+
     }
     public PreparedDownload preparedDownload(String storageObjectKey) {
         Instant expiresAt = Instant.now().plus(UPLOAD_URL_TTL);
