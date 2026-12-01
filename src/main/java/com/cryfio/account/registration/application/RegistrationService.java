@@ -8,6 +8,8 @@ import com.cryfio.authentication.srp.SrpConfiguration;
 import com.cryfio.common.exception.ApiException;
 import com.cryfio.common.exception.ErrorCode;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,7 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.UUID;
-
+@Slf4j
 @Service
 @AllArgsConstructor
 public class RegistrationService {
@@ -239,7 +241,11 @@ public class RegistrationService {
                 new TransactionSynchronization() {
                     @Override
                     public void afterCommit(){
-                        registrationTokenService.revoke(registrationToken);
+                        try{
+                            registrationTokenService.revoke(registrationToken);
+                        } catch (DataAccessException exception) {
+                            log.warn("Could not revoke the completed registration token; it will expire", exception);
+                        }
                     }
                 }
         );
