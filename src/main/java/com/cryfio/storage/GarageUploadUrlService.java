@@ -105,6 +105,13 @@ public class GarageUploadUrlService {
                         .build()
         );
     }
+    public void deleteObject(String storageObjectKey){
+        garageS3Client.deleteObject(DeleteObjectRequest.builder()
+                        .bucket(garageStorageProperties.getBucket())
+                        .key(storageObjectKey)
+                        .build()
+        );
+    }
     private PreparedUpload prepareSinglePartUpload(String storageObjectKey, long encryptedSizeBytes, Instant expiresAt) {
         PutObjectRequest putObjectRequest =
                 PutObjectRequest.builder()

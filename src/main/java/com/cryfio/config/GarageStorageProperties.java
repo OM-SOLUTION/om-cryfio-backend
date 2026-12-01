@@ -16,6 +16,8 @@ public class GarageStorageProperties {
     @NotBlank
     private String endpoint;
     @NotBlank
+    private String presignerEndpoint;
+    @NotBlank
     private String region;
     @NotBlank
     private String accessKey;

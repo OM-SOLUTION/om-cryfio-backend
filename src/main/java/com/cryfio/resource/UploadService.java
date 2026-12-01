@@ -15,13 +15,16 @@ import com.cryfio.resource.repository.FileVersionRepository;
 import com.cryfio.resource.repository.ResourceRepository;
 import com.cryfio.storage.GarageUploadUrlService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import java.time.Instant;
 import java.util.*;
-
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UploadService {
@@ -127,7 +130,7 @@ public class UploadService {
 
         Instant activatedAt = Instant.now();
         fileVersion.activateFinalCopy(finalObjectKey, activatedAt);
-
+        deleteTemporaryObjectAfterCommit(temporaryObjectKey);
         return new CompleteUploadResponse(
                 fileVersion.getResource().getId(),
                 fileVersion.getId(),
@@ -172,6 +175,20 @@ public class UploadService {
             }
         }
 
+    }
+    private void deleteTemporaryObjectAfterCommit(String temporaryObjectKey){
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit(){
+                        try{
+                            garageUploadUrlService.deleteObject(temporaryObjectKey);
+                        } catch (RuntimeException exception) {
+                            log.warn("Could not delete temporary upload object: {}", temporaryObjectKey,exception);
+                        }
+                    }
+                }
+        );
     }
 
     private Resource findDestinationFolder(UUID parentFolderId, UUID accountId) {

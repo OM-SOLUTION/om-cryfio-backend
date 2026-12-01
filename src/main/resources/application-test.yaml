@@ -1,0 +1,24 @@
+spring:
+
+  datasource:
+    url: jdbc:postgresql://postgres:5432/cryfio_test
+    username: cryfio_test
+    password: ${TEST_DB_PASSWORD}
+
+  data:
+    redis:
+      host: redis
+      port: 6379
+
+authentication:
+  fake-salt-secret: ${TEST_AUTH_FAKE_SALT_SECRET}
+  jwt-secret: ${TEST_AUTH_JWT_SECRET}
+
+storage:
+  garage:
+    endpoint: http://garage:3900
+    presigner-endpoint: ${TEST_GARAGE_PRESIGNER_ENDPOINT:http://localhost:13900}
+    region: garage
+    access-key: ${TEST_GARAGE_ACCESS_KEY}
+    secret-key: ${TEST_GARAGE_SECRET_KEY}
+    bucket: cryfio-test
