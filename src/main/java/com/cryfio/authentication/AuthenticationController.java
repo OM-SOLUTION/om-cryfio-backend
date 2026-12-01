@@ -2,7 +2,6 @@ package com.cryfio.authentication;
 
 import com.cryfio.authentication.dto.*;
 import com.cryfio.authentication.session.SessionRefreshService;
-import com.cryfio.authentication.session.SessionTokenService;
 import com.cryfio.common.api.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
