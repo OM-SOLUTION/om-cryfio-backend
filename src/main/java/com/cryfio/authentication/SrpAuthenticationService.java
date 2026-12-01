@@ -11,7 +11,6 @@ import com.cryfio.authentication.dto.SrpLoginFinishRequest;
 import com.cryfio.authentication.dto.SrpLoginFinishResponse;
 import com.cryfio.authentication.dto.SrpLoginStartRequest;
 import com.cryfio.authentication.dto.SrpLoginStartResponse;
-import com.cryfio.authentication.session.SessionRegistryService;
 import com.cryfio.authentication.session.SessionTokenService;
 import com.cryfio.authentication.srp.FakeSaltService;
 import com.cryfio.authentication.srp.SrpConfiguration;
@@ -24,8 +23,6 @@ import org.bouncycastle.crypto.agreement.srp.SRP6Util;
 import org.bouncycastle.util.BigIntegers;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigInteger;
 import java.security.MessageDigest;
@@ -54,7 +51,6 @@ public class SrpAuthenticationService {
     private final SrpLoginChallengeService srpLoginChallengeService;
     private final AccountSessionRepository accountSessionRepository;
     private final SessionTokenService sessionTokenService;
-    private final SessionRegistryService sessionRegistryService;
 
     public SrpLoginStartResponse start(SrpLoginStartRequest request) {
         String normalizedEmail = normalizeEmail(request.email());
@@ -180,11 +176,6 @@ public class SrpAuthenticationService {
 
         accountSessionRepository.save(session);
 
-        activateSessionAfterSuccessfulCommit(
-                session.getId(),
-                account.getId(),
-                refreshToken.expiresAt()
-        );
 
         String accessToken = sessionTokenService.createAccessToken(
                 account.getId(),
@@ -291,16 +282,7 @@ public class SrpAuthenticationService {
     private ApiException invalidCredentials(){
         return new ApiException(ErrorCode.UNAUTHORIZED,"Invalid email or password");
     }
-    private void activateSessionAfterSuccessfulCommit(UUID sessionId, UUID accountId, Instant expiresAt) {
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        sessionRegistryService.activate(sessionId, accountId, expiresAt);
-                    }
-                }
-        );
-    }
+
     private record LoginMaterial(
             UUID accountId,
             byte[] passwordKdfSalt,

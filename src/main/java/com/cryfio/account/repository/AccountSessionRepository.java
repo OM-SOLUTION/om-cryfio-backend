@@ -1,12 +1,14 @@
 package com.cryfio.account.repository;
 
 import com.cryfio.account.domain.AccountSession;
+import com.cryfio.account.domain.enums.AccountStatus;
 import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -28,6 +30,13 @@ public interface AccountSessionRepository extends JpaRepository<AccountSession, 
                 WHERE session.refreshTokenHash = :refreshTokenHash
             """)
     Optional<AccountSession> findByRefreshTokenHashForUpdate(@Param("refreshTokenHash") byte[] refreshTokenHash);
-
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AccountSession> findByIdAndAccount_Id(UUID sessionId, UUID accountId);
+    @Transactional(readOnly = true)
+    boolean existsAccountByIdAndAccount_IdAndAccount_StatusAndRevokedAtIsNullAndExpiresAtAfter(
+            UUID sessionId,
+            UUID accountId,
+            AccountStatus status,
+            Instant now
+    );
 }

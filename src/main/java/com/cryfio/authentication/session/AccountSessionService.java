@@ -17,7 +17,6 @@ import java.util.UUID;
 @RequiredArgsConstructor()
 public class AccountSessionService {
     private final AccountSessionRepository accountSessionRepository;
-    private final SessionRegistryService sessionRegistryService;
 
     @Transactional(readOnly = true)
     public List<ActiveSessionResponse> listActiveSessions(UUID accountId,UUID currentSessionId) {
@@ -37,6 +36,5 @@ public class AccountSessionService {
         AccountSession session = accountSessionRepository.findByIdAndAccount_Id(sessionId, accountId)
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Session was not found"));
         session.revoke(Instant.now());
-        sessionRegistryService.revoke(sessionId);
     }
 }
