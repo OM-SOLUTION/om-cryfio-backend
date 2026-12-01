@@ -26,7 +26,7 @@ public class AccountEmailVerification {
     public static final short MAX_FAILED_ATTEMPTS = 5;
 
     @Id
-    @Column(name = "account_id",nullable = false,updatable = false)
+    @Column(name = "account_id", nullable = false, updatable = false)
     private UUID accountId;
 
     @MapsId
@@ -57,18 +57,13 @@ public class AccountEmailVerification {
 
     private AccountEmailVerification(Account account, String codeHash, Instant expiresAt, Instant resendAvailableAt) {
         this.account = Objects.requireNonNull(account, "Account is required");
-        this.codeHash = Objects.requireNonNull(codeHash,"Code hash is required");
+        this.codeHash = Objects.requireNonNull(codeHash, "Code hash is required");
         this.expiresAt = Objects.requireNonNull(expiresAt, "Expiry time is required");
-        this.resendAvailableAt = Objects.requireNonNull(resendAvailableAt,"Resend availability time is required");
+        this.resendAvailableAt = Objects.requireNonNull(resendAvailableAt, "Resend availability time is required");
     }
 
     public static AccountEmailVerification create(Account account, String codeHash, Instant expiresAt, Instant resendAvailableAt) {
-        return new AccountEmailVerification(
-                account,
-                codeHash,
-                expiresAt,
-                resendAvailableAt
-        );
+        return new AccountEmailVerification(account, codeHash, expiresAt, resendAvailableAt);
     }
 
     public boolean isExpired(Instant now) {
@@ -90,9 +85,25 @@ public class AccountEmailVerification {
             throw new IllegalStateException("Email is already verified");
         }
 
-        this.verifiedAt = Objects.requireNonNull(verifiedAt,"Verification time is required");
+        this.verifiedAt = Objects.requireNonNull(verifiedAt, "Verification time is required");
     }
+    public void  replaceCode(
+            String newCodeHash,
+            Instant newExpiresAt,
+            Instant newResendAvailableAt,
+            boolean restFailedAttempts
+    ){
+        if(verifiedAt != null){
+            throw new IllegalStateException("Email is already verified");
+        }
+        this.codeHash = Objects.requireNonNull(newCodeHash,"Code hash is required");
+        this.expiresAt = Objects.requireNonNull(newExpiresAt,"Expiry time is required");
+        this.resendAvailableAt = Objects.requireNonNull(newResendAvailableAt,"Resend availability time is required");
+        if(restFailedAttempts){
+            this.failedAttemptCount = 0;
+        }
 
+    }
     @PrePersist
     private void onCreate() {
         Instant now = Instant.now();

@@ -106,6 +106,40 @@ public class RegistrationService {
         );
     }
     @Transactional
+    public void resendEmailVerification(UUID accountId){
+        AccountEmailVerification verification = accountEmailVerificationRepository.findForUpdate(accountId)
+                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Email verification was not found"));
+
+        if(verification.getVerifiedAt() != null || verification.getAccount().getStatus() != AccountStatus.PENDING_REGISTRATION){
+            throw new ApiException(ErrorCode.CONFLICT, "Email verification is no longer pending");
+        }
+
+        Instant now = Instant.now();
+        if(now.isBefore(verification.getResendAvailableAt())){
+            throw new ApiException(ErrorCode.VERIFICATION_RESEND_TOO_SOON);
+        }
+
+        boolean previousCodeExpired = verification.isExpired(now);
+        if(!previousCodeExpired && verification.hasTooManyFailedAttempts()){
+            throw new ApiException(ErrorCode.VERIFICATION_ATTEMPTS_EXCEEDED);
+        }
+
+        String newCode = verificationCodeGenerator.generate();
+        Instant expiresAt = now.plus(VERIFICATION_CODE_TTL);
+
+        verification.replaceCode(
+                passwordEncoder.encode(newCode),
+                expiresAt,
+                now.plus(RESEND_COOLDOWN),
+                previousCodeExpired
+        );
+        verificationCodeSender.sendRegistrationCode(
+                verification.getAccount().getEmail(),
+                newCode,
+                expiresAt
+        );
+    }
+    @Transactional
     public CompleteRegistrationResponse uploadEncryptionMaterial(String registrationToken, UploadEncryptionMaterialRequest request) {
         UUID accountId = registrationTokenService
                 .findAccountId(registrationToken)
