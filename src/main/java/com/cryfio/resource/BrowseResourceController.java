@@ -5,6 +5,7 @@ import com.cryfio.common.api.ApiResponse;
 import com.cryfio.resource.dto.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Slice;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,26 +25,37 @@ public class BrowseResourceController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<BrowseResourceResponse>>> browse(
             @AuthenticationPrincipal AuthenticatedSession currentSession,
-            @RequestParam(required = false)UUID parentFolderId
-    ){
-        List<BrowseResourceResponse> result = browseResourceService.browse(
+            @RequestParam(required = false) UUID parentFolderId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size
+    ) {
+        Slice<BrowseResourceResponse> result = browseResourceService.browse(
                 currentSession.accountId(),
-                parentFolderId
+                parentFolderId,
+                page,
+                size
         );
-        return ResponseEntity.ok(ApiResponse.success(
-                HttpStatus.OK.value(),
-                "RESOURCES_RETRIEVED",
-                "Resources retrieved successfully",
-                result
-        ));
+        return ResponseEntity.ok()
+                .header("X-Page", Integer.toString(result.getNumber()))
+                .header("X-Page-Size", Integer.toString(result.getSize()))
+                .header("X-Has-Next", Boolean.toString(result.hasNext()))
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "RESOURCES_RETRIEVED",
+                        "Resources retrieved successfully",
+                        result.getContent()
+                ));
+
+
     }
+
     @PatchMapping("/{resourceId}/name")
     public ResponseEntity<ApiResponse<RenameResourceResponse>> rename(
             @AuthenticationPrincipal AuthenticatedSession currentSession,
             @PathVariable UUID resourceId,
             @Valid @RequestBody RenameResourceRequest request
-    ){
-        RenameResourceResponse result = renameResourceService.rename(currentSession.accountId(),resourceId,request);
+    ) {
+        RenameResourceResponse result = renameResourceService.rename(currentSession.accountId(), resourceId, request);
         return ResponseEntity.ok(ApiResponse.success(
                 HttpStatus.OK.value(),
                 "RESOURCE_RENAMED",
@@ -51,13 +63,14 @@ public class BrowseResourceController {
                 result
         ));
     }
+
     @PatchMapping("/{resourceId}/parent")
     public ResponseEntity<ApiResponse<MoveResourceResponse>> move(
             @AuthenticationPrincipal AuthenticatedSession currentSession,
             @PathVariable UUID resourceId,
             @RequestBody MoveResourceRequest request
-    ){
-        MoveResourceResponse result = moveResourceService.move(currentSession.accountId(),resourceId,request);
+    ) {
+        MoveResourceResponse result = moveResourceService.move(currentSession.accountId(), resourceId, request);
         return ResponseEntity.ok(ApiResponse.success(
                 HttpStatus.OK.value(),
                 "RESOURCE_MOVED",
