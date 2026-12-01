@@ -72,7 +72,7 @@ public class RegistrationService {
     }
     @Transactional(noRollbackFor = ApiException.class)
     public VerifyEmailResponse verifyEmail(UUID accountId, VerifyEmailRequest request){
-        AccountEmailVerification verification = accountEmailVerificationRepository.findById(accountId)
+        AccountEmailVerification verification = accountEmailVerificationRepository.findForUpdate(accountId)
                 .orElseThrow(()-> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Email verification was not found"));
         Instant now = Instant.now();
 
