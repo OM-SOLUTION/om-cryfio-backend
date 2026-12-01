@@ -87,14 +87,7 @@ public class Resource {
         this.name = normalizedName;
         this.modifiedBy = Objects.requireNonNull(modifiedBy,"Modifier is required");
         if(this.resourceType == ResourceType.FILE){
-            int finalDot = normalizedName.lastIndexOf('.');
-            if(finalDot <= 0 || finalDot == normalizedName.length() - 1){
-                this.fileExtension = null;
-            } else {
-                this.fileExtension = normalizedName.substring(finalDot+1)
-                        .toLowerCase(Locale.ROOT);
-            }
-
+            this.fileExtension = extractFileExtension(normalizedName);
         }
     }
     public void moveTo(Resource newParentFolder,Account modifiedBy){
@@ -103,6 +96,14 @@ public class Resource {
         }
         this.parentFolder = newParentFolder;
         this.modifiedBy = Objects.requireNonNull(modifiedBy,"Modifier is required");
+    }
+    public static String extractFileExtension(String fileName){
+        Objects.requireNonNull(fileName,"File name is required");
+        String normalizedName = fileName.trim();
+        int finalDot = normalizedName.lastIndexOf('.');
+        if(finalDot <= 0 || finalDot == normalizedName.length() -1)
+            return null;
+        return normalizedName.substring(finalDot+1).toLowerCase(Locale.ROOT);
     }
 
     private static String normalizeName(String name) {
@@ -126,7 +127,7 @@ public class Resource {
         if(fileExtension == null || fileExtension.isBlank()) {
             return null;
         }
-        String normalized =  fileExtension.trim().toLowerCase();
+        String normalized =  fileExtension.trim().toLowerCase(Locale.ROOT);
         if(normalized.isEmpty() || normalized.length() > 255) {
             throw new IllegalArgumentException("Folder file extension cannot be blank");
         }

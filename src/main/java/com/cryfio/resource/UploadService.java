@@ -45,7 +45,7 @@ public class UploadService {
                 uploader,
                 parentFolder,
                 request.fileName(),
-                extractFileExtension(request.fileName())
+                Resource.extractFileExtension(request.fileName())
         );
         resourceRepository.save(file);
         String storageObjectKey = "objects/" + UUID.randomUUID();
@@ -204,14 +204,5 @@ public class UploadService {
             throw new ApiException(ErrorCode.UNAUTHORIZED, "The envelope recipient must be the file Owner");
         }
         return Base64ValueDecoder.decodeAtLeast(envelope.encryptedDek(), "keyEnvelopes[0].encryptedDek", 1);
-    }
-
-    private static String extractFileExtension(String fileName) {
-        String normalizeName = fileName.trim();
-        int finalDot = normalizeName.lastIndexOf('.');
-        if (finalDot <= 0 || finalDot == normalizeName.length() - 1) {
-            return null;
-        }
-        return normalizeName.substring(finalDot + 1).toLowerCase();
     }
 }
