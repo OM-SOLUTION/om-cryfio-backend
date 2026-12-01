@@ -19,7 +19,7 @@ authentication:
 storage:
   garage:
     endpoint: ${GARAGE_ENDPOINT}
-    presigner-endpoint: ${GARAGE_ENDPOINT}
+    presigner-endpoint: ${GARAGE_PRESIGNER_ENDPOINT:${GARAGE_ENDPOINT}}
     region: ${GARAGE_REGION:garage}
     access-key: ${GARAGE_ACCESS_KEY}
     secret-key: ${GARAGE_SECRET_KEY}
