@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,6 +27,7 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
     long sumEncryptedBytesByOwnerAndStatusIn(@Param("ownerAccountId") UUID ownerAccountId, @Param("statuses") Collection<FileVersionStatus> statuses);
     Optional<FileVersion> findByIdAndResource_Owner_Id(UUID versionId,UUID ownerAccountId);
     Optional<FileVersion> findByResource_IdAndStatus(UUID resourceId,FileVersionStatus status);
+    List<FileVersion> findByResource_IdInAndStatus(List<UUID> resourceId,FileVersionStatus status);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT fileVersion

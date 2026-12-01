@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -76,8 +77,33 @@ public class Resource {
     public static Resource createFolder(Account owner, Resource parentFolder, String name) {
         return new Resource(ResourceType.FOLDER, owner, owner, parentFolder, name,null);
     }
+
     public static Resource createFile(Account owner, Account createdBy,Resource parentFolder, String name, String fileExtension) {
         return new Resource(ResourceType.FILE, owner, createdBy, parentFolder, name, normalizeFileExtension(fileExtension));
+    }
+
+    public void rename(String newName,Account modifiedBy){
+        String normalizedName = normalizeName(newName);
+        this.name = normalizedName;
+        this.modifiedBy = Objects.requireNonNull(modifiedBy,"Modifier is required");
+        if(this.resourceType == ResourceType.FILE){
+            this.fileExtension = extractFileExtension(normalizedName);
+        }
+    }
+    public void moveTo(Resource newParentFolder,Account modifiedBy){
+        if(newParentFolder != null && newParentFolder.getResourceType() != ResourceType.FOLDER){
+            throw new IllegalArgumentException("The destination must be a folder");
+        }
+        this.parentFolder = newParentFolder;
+        this.modifiedBy = Objects.requireNonNull(modifiedBy,"Modifier is required");
+    }
+    public static String extractFileExtension(String fileName){
+        Objects.requireNonNull(fileName,"File name is required");
+        String normalizedName = fileName.trim();
+        int finalDot = normalizedName.lastIndexOf('.');
+        if(finalDot <= 0 || finalDot == normalizedName.length() -1)
+            return null;
+        return normalizedName.substring(finalDot+1).toLowerCase(Locale.ROOT);
     }
 
     private static String normalizeName(String name) {
@@ -101,7 +127,7 @@ public class Resource {
         if(fileExtension == null || fileExtension.isBlank()) {
             return null;
         }
-        String normalized =  fileExtension.trim().toLowerCase();
+        String normalized =  fileExtension.trim().toLowerCase(Locale.ROOT);
         if(normalized.isEmpty() || normalized.length() > 255) {
             throw new IllegalArgumentException("Folder file extension cannot be blank");
         }
