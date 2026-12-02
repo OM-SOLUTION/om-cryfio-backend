@@ -8,7 +8,8 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
-
+import org.springframework.data.domain.Pageable;
+import java.time.Instant;
 import java.util.Collection;
 
 import java.util.List;
@@ -36,4 +37,26 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
         AND fileVersion.resource.owner.id = :ownerAccountId
     """)
     Optional<FileVersion> findForUpdate(@Param("versionId") UUID versionId,@Param("ownerAccountId") UUID ownerAccountId);
+
+    @Query("""
+        SELECT fileVersion.id FROM FileVersion fileVersion
+        WHERE fileVersion.status = :pendingStatus
+            AND fileVersion.uploadUrlExpiresAt <= :cutoff
+            AND fileVersion.lastClientActivityAt <= :cutoff
+        ORDER BY fileVersion.uploadUrlExpiresAt ASC, fileVersion.id ASC
+    """)
+    List<UUID> findCleanupCandidates(
+            @Param("pendingStatus") FileVersionStatus pendingStatus,
+            @Param("cutoff") Instant cutoff,
+            Pageable pageable
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT fileVersion FROM FileVersion fileVersion
+        WHERE fileVersion.id = :versionid
+    """)
+    Optional<FileVersion> findForCleanup(
+            @Param("versionId") UUID versionId
+    );
 }
