@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.apache.commons.lang3.exception.UncheckedIllegalAccessException;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -178,7 +179,12 @@ public class FileVersion {
         this.status = FileVersionStatus.ACTIVE;
         this.activatedAt = activationTime;
     }
-
+    public void markForCleanup(){
+        if(this.status != FileVersionStatus.PENDING_UPLOAD){
+            throw new IllegalStateException("Only pending uploads can be marked for cleanup");
+        }
+        this.status = FileVersionStatus.CLEANUP_PENDING;
+    }
     @PrePersist
     private void onCreate() {
         this.createdAt = Instant.now();
