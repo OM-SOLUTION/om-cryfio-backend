@@ -24,7 +24,7 @@ public class AccountEncryptionMaterialController {
         AccountEncryptionMaterialResponse result = accountEncryptionMaterialService.getForAccount(currentSession.accountId());
 
         return ResponseEntity.ok()
-                .cacheControl(CacheControl.noCache())
+                .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(
                         HttpStatus.OK.value(),
                         "ENCRYPTION_MATERIAL_RETRIEVED",
@@ -32,4 +32,5 @@ public class AccountEncryptionMaterialController {
                         result
                 ));
     }
+
 }
