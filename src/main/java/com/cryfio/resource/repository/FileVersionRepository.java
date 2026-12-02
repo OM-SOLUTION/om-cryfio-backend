@@ -43,6 +43,7 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
         WHERE fileVersion.status = :pendingStatus
             AND fileVersion.uploadUrlExpiresAt <= :cutoff
             AND fileVersion.lastClientActivityAt <= :cutoff
+            AND fileVersion.uploadUrlExpiryTracked = true
         ORDER BY fileVersion.uploadUrlExpiresAt ASC, fileVersion.id ASC
     """)
     List<UUID> findCleanupCandidates(
@@ -51,12 +52,20 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
             Pageable pageable
     );
 
+
+    @Query("""
+        SELECT fileVersion.id FROM FileVersion fileVersion
+        WHERE fileVersion.status = :cleanupStatus AND fileVersion.uploadUrlExpiryTracked = true
+        ORDER BY fileVersion.uploadUrlExpiresAt ASC,fileVersion.id ASC
+    """)
+    List<UUID> findPendingCleanups(@Param("cleanupStatus") FileVersionStatus cleanupStatus,Pageable pageable);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT fileVersion FROM FileVersion fileVersion
-        WHERE fileVersion.id = :versionid
+        WHERE fileVersion.id = :versionId
     """)
     Optional<FileVersion> findForCleanup(
             @Param("versionId") UUID versionId
     );
+
 }

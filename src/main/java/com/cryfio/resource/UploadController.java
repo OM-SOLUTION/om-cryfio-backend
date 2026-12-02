@@ -5,6 +5,7 @@ import com.cryfio.common.api.ApiResponse;
 import com.cryfio.resource.dto.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -69,5 +70,25 @@ public class UploadController {
                 result
         ));
     }
+
+    @PostMapping("/{versionId}/urls/refresh")
+    public ResponseEntity<ApiResponse<InitializeUploadResponse>> renewUploadUrls(
+            @AuthenticationPrincipal AuthenticatedSession currentSession,
+            @PathVariable UUID versionId
+    ){
+        InitializeUploadResponse result = uploadService.renewUploadUrls(
+                currentSession.accountId(),
+                versionId
+        );
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "UPLOAD_URLS_REFRESHED",
+                        "Upload URLs refreshed successfully",
+                        result
+                ));
+    }
+
 
 }

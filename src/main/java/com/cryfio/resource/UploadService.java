@@ -66,7 +66,7 @@ public class UploadService {
                 file,
                 1,
                 storageObjectKey,
-                preparedUpload.expiresAt(),
+                preparedUpload.lastUrlExpiresAt(),
                 request.plaintextSizeBytes(),
                 request.encryptedSizeBytes(),
                 ciphertextSha256,
@@ -89,7 +89,7 @@ public class UploadService {
                 fileVersion.getId(),
                 preparedUpload.multipart(),
                 GarageUploadUrlService.MULTIPART_PART_SIZE_BYTES,
-                preparedUpload.expiresAt(),
+                preparedUpload.firstUrlExpiresAt(),
                 uploadParts
         );
     }
@@ -149,6 +149,48 @@ public class UploadService {
         );
     }
 
+    @Transactional
+    public UploadHeartbeatResponse recordHeartBeat(UUID accountId, UUID versionId) {
+        FileVersion fileVersion = fileVersionRepository.findForUpdate(versionId, accountId)
+                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Upload was not found"));
+        if (fileVersion.getStatus() != FileVersionStatus.PENDING_UPLOAD) {
+            throw new ApiException(ErrorCode.CONFLICT, "Upload is not pending");
+        }
+        fileVersion.recordClientActivity(Instant.now());
+        return new UploadHeartbeatResponse(fileVersion.getId(), fileVersion.getLastClientActivityAt());
+
+    }
+    @Transactional
+    public InitializeUploadResponse renewUploadUrls(UUID accountId,UUID versionId){
+        FileVersion fileVersion = fileVersionRepository.findForUpdate(versionId,accountId)
+                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Upload was not found"));
+
+        if(fileVersion.getStatus() != FileVersionStatus.PENDING_UPLOAD){
+            throw new ApiException(ErrorCode.CONFLICT,"Upload is not pending");
+        }
+
+        GarageUploadUrlService.PreparedUpload preparedUpload = garageUploadUrlService.renewUploadUrls(
+                fileVersion.getStorageObjectKey(),
+                fileVersion.getEncryptedSizeBytes(),
+                fileVersion.getMultipartUploadId()
+        );
+
+        fileVersion.recordIssueUploadUrls(preparedUpload.lastUrlExpiresAt(),Instant.now());
+        List<InitializeUploadResponse.UploadPartResponse> uploadParts =preparedUpload.uploadParts()
+                .stream().map(part -> new InitializeUploadResponse.UploadPartResponse(
+                        part.partNumber(),
+                        part.expectedSizeBytes(),
+                        part.uploadUrl()
+                )).toList();
+        return new InitializeUploadResponse(
+                fileVersion.getResource().getId(),
+                fileVersion.getId(),
+                preparedUpload.multipart(),
+                GarageUploadUrlService.MULTIPART_PART_SIZE_BYTES,
+                preparedUpload.firstUrlExpiresAt(),
+                uploadParts
+        );
+    }
     private void completeMultipartUpload(FileVersion fileVersion, CompleteUploadRequest request) {
 
         int expectedPartCount = Math.toIntExact(

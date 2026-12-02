@@ -43,7 +43,8 @@ public class FileVersion {
 
     @Column(name = "last_client_activity_at",nullable = false)
     private Instant lastClientActivityAt;
-
+    @Column(name = "upload_url_expiry_tracked",nullable = false)
+    private boolean uploadUrlExpiryTracked;
     @Column(name = "plaintext_size_bytes", nullable = false)
     private long plaintextSizeBytes;
 
@@ -118,6 +119,7 @@ public class FileVersion {
         this.status = FileVersionStatus.PENDING_UPLOAD;
         this.storageObjectKey = storageObjectKey;
         this.uploadUrlExpiresAt = Objects.requireNonNull(uploadUrlExpiresAt, "Upload URL expiry is required");
+        this.uploadUrlExpiryTracked = true;
         this.plaintextSizeBytes = plaintextSizeBytes;
         this.encryptedSizeBytes = encryptedSizeBytes;
         this.ciphertextSha256 = ciphertextSha256;
@@ -185,6 +187,9 @@ public class FileVersion {
         if(this.status != FileVersionStatus.PENDING_UPLOAD){
             throw new IllegalStateException("Only pending uploads can be marked for cleanup");
         }
+        if(!this.isUploadUrlExpiryTracked()){
+            throw new IllegalStateException("Upload URL expiry is not tracked");
+        }
         this.status = FileVersionStatus.CLEANUP_PENDING;
     }
     public void recordClientActivity(Instant activatedAt){
@@ -193,6 +198,20 @@ public class FileVersion {
         Instant newActivityAt = Objects.requireNonNull(activatedAt,"Activity time is required");
         if(this.lastClientActivityAt == null || newActivityAt.isAfter(this.lastClientActivityAt))
             this.lastClientActivityAt = newActivityAt;
+
+    }
+    public void recordIssueUploadUrls(Instant lastUrlExpiresAt,Instant activityAt){
+        if(this.status != FileVersionStatus.PENDING_UPLOAD){
+            throw new IllegalStateException("Only pending uploads can receive new URLs");
+        }
+        Instant newExpiry = Objects.requireNonNull(lastUrlExpiresAt,"Upload URL expiry is required");
+        Instant activityTime = Objects.requireNonNull(activityAt,"Activity time is required");
+
+        if(newExpiry.isAfter(this.uploadUrlExpiresAt)){
+            this.uploadUrlExpiresAt = newExpiry;
+        }
+        recordClientActivity(activityTime);
+
 
     }
     @PrePersist
