@@ -5,7 +5,6 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.apache.commons.lang3.exception.UncheckedIllegalAccessException;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -41,6 +40,9 @@ public class FileVersion {
 
     @Column(name = "upload_url_expires_at", nullable = false)
     private Instant uploadUrlExpiresAt;
+
+    @Column(name = "last_client_activity_at",nullable = false)
+    private Instant lastClientActivityAt;
 
     @Column(name = "plaintext_size_bytes", nullable = false)
     private long plaintextSizeBytes;
@@ -185,8 +187,18 @@ public class FileVersion {
         }
         this.status = FileVersionStatus.CLEANUP_PENDING;
     }
+    public void recordClientActivity(Instant activatedAt){
+        if (this.status != FileVersionStatus.PENDING_UPLOAD)
+            throw new IllegalStateException( "Only pending uploads can record client activity");
+        Instant newActivityAt = Objects.requireNonNull(activatedAt,"Activity time is required");
+        if(this.lastClientActivityAt == null || newActivityAt.isAfter(this.lastClientActivityAt))
+            this.lastClientActivityAt = newActivityAt;
+
+    }
     @PrePersist
     private void onCreate() {
-        this.createdAt = Instant.now();
+        Instant now = Instant.now();
+        this.createdAt = now;
+        this.lastClientActivityAt = now;
     }
 }

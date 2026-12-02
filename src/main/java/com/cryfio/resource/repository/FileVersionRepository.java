@@ -35,5 +35,5 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
         WHERE fileVersion.id = :versionId
         AND fileVersion.resource.owner.id = :ownerAccountId
     """)
-    Optional<FileVersion> findForCompletion(@Param("versionId") UUID versionId,@Param("ownerAccountId") UUID ownerAccountId);
+    Optional<FileVersion> findForUpdate(@Param("versionId") UUID versionId,@Param("ownerAccountId") UUID ownerAccountId);
 }

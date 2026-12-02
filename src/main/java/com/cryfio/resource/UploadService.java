@@ -6,10 +6,7 @@ import com.cryfio.account.repository.AccountRepository;
 import com.cryfio.common.exception.ApiException;
 import com.cryfio.common.exception.ErrorCode;
 import com.cryfio.resource.domain.*;
-import com.cryfio.resource.dto.CompleteUploadRequest;
-import com.cryfio.resource.dto.CompleteUploadResponse;
-import com.cryfio.resource.dto.InitializeUploadRequest;
-import com.cryfio.resource.dto.InitializeUploadResponse;
+import com.cryfio.resource.dto.*;
 import com.cryfio.resource.repository.FileVersionKeyEnvelopeRepository;
 import com.cryfio.resource.repository.FileVersionRepository;
 import com.cryfio.resource.repository.ResourceRepository;
@@ -24,6 +21,7 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import java.time.Instant;
 import java.util.*;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -80,13 +78,26 @@ public class UploadService {
         }
         fileVersionRepository.save(fileVersion);
         fileVersionKeyEnvelopeRepository.save(FileVersionKeyEnvelope.create(fileVersion, owner, ownerEnvelope));
-        List<InitializeUploadResponse.UploadPartResponse> uploadParts = preparedUpload.uploadParts().stream().map(part -> new InitializeUploadResponse.UploadPartResponse(part.partNumber(), part.expectedSizeBytes(), part.uploadUrl())).toList();
-        return new InitializeUploadResponse(file.getId(), fileVersion.getId(), preparedUpload.multipart(), GarageUploadUrlService.MULTIPART_PART_SIZE_BYTES, preparedUpload.expiresAt(), uploadParts);
+        List<InitializeUploadResponse.UploadPartResponse> uploadParts = preparedUpload.uploadParts()
+                .stream().map(part -> new InitializeUploadResponse.UploadPartResponse(
+                        part.partNumber(),
+                        part.expectedSizeBytes(),
+                        part.uploadUrl()
+                )).toList();
+        return new InitializeUploadResponse(
+                file.getId(),
+                fileVersion.getId(),
+                preparedUpload.multipart(),
+                GarageUploadUrlService.MULTIPART_PART_SIZE_BYTES,
+                preparedUpload.expiresAt(),
+                uploadParts
+        );
     }
 
     @Transactional
     public CompleteUploadResponse completeUpload(UUID accountId, UUID versionId, CompleteUploadRequest request) {
-        FileVersion fileVersion = fileVersionRepository.findForCompletion(versionId, accountId).orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Upload was not found"));
+        FileVersion fileVersion = fileVersionRepository.findForCompletion(versionId, accountId)
+                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Upload was not found"));
 
         if (fileVersion.getStatus() != FileVersionStatus.PENDING_UPLOAD) {
             throw new ApiException(ErrorCode.CONFLICT, "Upload is not pending");
@@ -101,30 +112,31 @@ public class UploadService {
             completeMultipartUpload(fileVersion, request);
         }
         String finalObjectKey = "objects/verified/" + fileVersion.getId();
-
+        boolean ciphertextMatches;
         try {
-            garageUploadUrlService.copyObject(temporaryObjectKey, finalObjectKey);
+            garageUploadUrlService.copyObject(
+                    temporaryObjectKey,
+                    finalObjectKey
+            );
 
-            try {
-                boolean ciphertextMatches = garageUploadUrlService.matchesExpectedObject(finalObjectKey, fileVersion.getEncryptedSizeBytes(), fileVersion.getCiphertextSha256());
-
-                if (!ciphertextMatches) {
-                    throw new ApiException(ErrorCode.CONFLICT, "Uploaded ciphertext size or SHA-256 does not match");
-                }
-            } catch (RuntimeException verificationException) {
-                try {
-                    garageUploadUrlService.deleteObject(finalObjectKey);
-                } catch (RuntimeException cleanupException) {
-                    log.warn("Could not delete failed verification object: {}", finalObjectKey, cleanupException);
-                }
-
-                throw verificationException;
-            }
+            ciphertextMatches = garageUploadUrlService.matchesExpectedObject(
+                    finalObjectKey,
+                    fileVersion.getEncryptedSizeBytes(),
+                    fileVersion.getCiphertextSha256()
+            );
         } catch (S3Exception exception) {
             if (exception.statusCode() == 404) {
                 throw new ApiException(ErrorCode.CONFLICT, "Uploaded ciphertext was not found in storage");
             }
             throw exception;
+        }
+        if (!ciphertextMatches) {
+            try{
+                garageUploadUrlService.deleteObject(finalObjectKey);
+            } catch ( RuntimeException exception) {
+                log.warn("Could not delete failed verification object: {}", finalObjectKey, exception);
+            }
+            throw new ApiException(ErrorCode.CONFLICT,"Uploaded ciphertext size or SHA-256 does not match");
         }
 
         Instant activatedAt = Instant.now();
@@ -175,16 +187,17 @@ public class UploadService {
         }
 
     }
-    private void abortMultipartUploadAfterRollback(String storageObjectKey,String uploadId){
+
+    private void abortMultipartUploadAfterRollback(String storageObjectKey, String uploadId) {
         TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {
                     @Override
-                    public void afterCompletion(int status){
-                        if(status != TransactionSynchronization.STATUS_ROLLED_BACK){
+                    public void afterCompletion(int status) {
+                        if (status != TransactionSynchronization.STATUS_ROLLED_BACK) {
                             return;
                         }
                         try {
-                            garageUploadUrlService.abortMultipartUpload(storageObjectKey,uploadId);
+                            garageUploadUrlService.abortMultipartUpload(storageObjectKey, uploadId);
                         } catch (RuntimeException exception) {
                             log.warn("Could not abort multipart upload for object: {}", storageObjectKey, exception);
                         }
@@ -193,15 +206,16 @@ public class UploadService {
                 }
         );
     }
-    private void deleteTemporaryObjectAfterCommit(String temporaryObjectKey){
+
+    private void deleteTemporaryObjectAfterCommit(String temporaryObjectKey) {
         TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {
                     @Override
-                    public void afterCommit(){
-                        try{
+                    public void afterCommit() {
+                        try {
                             garageUploadUrlService.deleteObject(temporaryObjectKey);
                         } catch (RuntimeException exception) {
-                            log.warn("Could not delete temporary upload object: {}", temporaryObjectKey,exception);
+                            log.warn("Could not delete temporary upload object: {}", temporaryObjectKey, exception);
                         }
                     }
                 }
@@ -222,7 +236,7 @@ public class UploadService {
     private void checkQuota(Account owner, long incomingEncryptedBytes) {
         long reservedOrUsedBytes = fileVersionRepository.sumEncryptedBytesByOwnerAndStatusIn(
                 owner.getId(),
-                List.of(FileVersionStatus.PENDING_UPLOAD,FileVersionStatus.CLEANUP_PENDING,FileVersionStatus.ACTIVE)
+                List.of(FileVersionStatus.PENDING_UPLOAD, FileVersionStatus.CLEANUP_PENDING, FileVersionStatus.ACTIVE)
         );
         if (reservedOrUsedBytes > owner.getQuotaBytes() || incomingEncryptedBytes > owner.getQuotaBytes() - reservedOrUsedBytes) {
             throw new ApiException(ErrorCode.CONFLICT, "Storage quota would be exceeded");
