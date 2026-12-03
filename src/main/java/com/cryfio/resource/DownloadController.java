@@ -3,7 +3,7 @@ package com.cryfio.resource;
 import com.cryfio.authentication.session.AuthenticatedSession;
 import com.cryfio.common.api.ApiResponse;
 import com.cryfio.resource.dto.PrepareDownloadResponse;
-import com.cryfio.storage.GarageUploadUrlService;
+import com.cryfio.resource.services.DownloadService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

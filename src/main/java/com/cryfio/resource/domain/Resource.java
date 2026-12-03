@@ -1,6 +1,7 @@
 package com.cryfio.resource.domain;
 
 import com.cryfio.account.domain.Account;
+import com.cryfio.resource.domain.enums.ResourceType;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;

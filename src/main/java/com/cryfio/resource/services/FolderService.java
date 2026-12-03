@@ -1,11 +1,11 @@
-package com.cryfio.resource;
+package com.cryfio.resource.services;
 
 import com.cryfio.account.domain.Account;
 import com.cryfio.account.repository.AccountRepository;
 import com.cryfio.common.exception.ApiException;
 import com.cryfio.common.exception.ErrorCode;
 import com.cryfio.resource.domain.Resource;
-import com.cryfio.resource.domain.ResourceType;
+import com.cryfio.resource.domain.enums.ResourceType;
 import com.cryfio.resource.dto.CreateFolderRequest;
 import com.cryfio.resource.dto.CreateFolderResponse;
 import com.cryfio.resource.repository.ResourceRepository;

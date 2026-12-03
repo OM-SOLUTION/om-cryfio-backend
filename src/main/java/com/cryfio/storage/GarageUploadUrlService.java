@@ -1,8 +1,8 @@
 package com.cryfio.storage;
 
-import com.cryfio.common.exception.ApiException;
+
 import com.cryfio.config.GarageStorageProperties;
-import com.cryfio.resource.dto.CompleteUploadRequest;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.ResponseInputStream;
@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -48,6 +49,25 @@ public class GarageUploadUrlService {
         }
 
         return prepareMultipartUpload(storageObjectKey, encryptedSizeBytes);
+    }
+
+    public Optional<Instant> findLatestCompletedPartTime(String storageObjectKey, String multipartUploadId) {
+        ListPartsRequest request = ListPartsRequest.builder()
+                .bucket(garageStorageProperties.getBucket())
+                .key(storageObjectKey)
+                .uploadId(multipartUploadId)
+                .build();
+
+        return garageS3Client.listPartsPaginator(request)
+                .parts()
+                .stream()
+                .map(part -> {
+                    if (part.lastModified() == null) {
+                        throw new IllegalStateException("Storage returned a multipart part without a modification time");
+                    }
+                    return part.lastModified();
+                })
+                .max(Instant::compareTo);
     }
     private PreparedUpload prepareMultipartUpload(
             String storageObjectKey,

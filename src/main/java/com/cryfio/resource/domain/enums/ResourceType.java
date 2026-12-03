@@ -1,4 +1,4 @@
-package com.cryfio.resource.domain;
+package com.cryfio.resource.domain.enums;
 
 public enum ResourceType {
     FILE,

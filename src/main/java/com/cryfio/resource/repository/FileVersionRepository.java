@@ -1,7 +1,7 @@
 package com.cryfio.resource.repository;
 
 import com.cryfio.resource.domain.FileVersion;
-import com.cryfio.resource.domain.FileVersionStatus;
+import com.cryfio.resource.domain.enums.FileVersionStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
@@ -9,9 +9,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 import org.springframework.data.domain.Pageable;
+
 import java.time.Instant;
 import java.util.Collection;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,33 +19,38 @@ import java.util.UUID;
 @Repository
 public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> {
     Optional<FileVersion> findTopByResource_IdOrderByVersionNumberDesc(UUID resourceId);
-    @Query("""
-        SELECT coalesce(sum(fileVersion.encryptedSizeBytes),0)
-        FROM FileVersion fileVersion
-        WHERE fileVersion.resource.owner.id = :ownerAccountId
-        AND fileVersion.status in :statuses
-    """)
-    long sumEncryptedBytesByOwnerAndStatusIn(@Param("ownerAccountId") UUID ownerAccountId, @Param("statuses") Collection<FileVersionStatus> statuses);
-    Optional<FileVersion> findByIdAndResource_Owner_Id(UUID versionId,UUID ownerAccountId);
-    Optional<FileVersion> findByResource_IdAndStatus(UUID resourceId,FileVersionStatus status);
-    List<FileVersion> findByResource_IdInAndStatus(List<UUID> resourceId,FileVersionStatus status);
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-        SELECT fileVersion
-        FROM FileVersion  fileVersion
-        WHERE fileVersion.id = :versionId
-        AND fileVersion.resource.owner.id = :ownerAccountId
-    """)
-    Optional<FileVersion> findForUpdate(@Param("versionId") UUID versionId,@Param("ownerAccountId") UUID ownerAccountId);
 
     @Query("""
-        SELECT fileVersion.id FROM FileVersion fileVersion
-        WHERE fileVersion.status = :pendingStatus
-            AND fileVersion.uploadUrlExpiresAt <= :cutoff
-            AND fileVersion.lastClientActivityAt <= :cutoff
-            AND fileVersion.uploadUrlExpiryTracked = true
-        ORDER BY fileVersion.uploadUrlExpiresAt ASC, fileVersion.id ASC
-    """)
+                SELECT coalesce(sum(fileVersion.encryptedSizeBytes),0)
+                FROM FileVersion fileVersion
+                WHERE fileVersion.resource.owner.id = :ownerAccountId
+                AND fileVersion.status in :statuses
+            """)
+    long sumEncryptedBytesByOwnerAndStatusIn(@Param("ownerAccountId") UUID ownerAccountId, @Param("statuses") Collection<FileVersionStatus> statuses);
+
+    Optional<FileVersion> findByIdAndResource_Owner_Id(UUID versionId, UUID ownerAccountId);
+
+    Optional<FileVersion> findByResource_IdAndStatus(UUID resourceId, FileVersionStatus status);
+
+    List<FileVersion> findByResource_IdInAndStatus(List<UUID> resourceId, FileVersionStatus status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+                SELECT fileVersion
+                FROM FileVersion  fileVersion
+                WHERE fileVersion.id = :versionId
+                AND fileVersion.resource.owner.id = :ownerAccountId
+            """)
+    Optional<FileVersion> findForUpdate(@Param("versionId") UUID versionId, @Param("ownerAccountId") UUID ownerAccountId);
+
+    @Query("""
+                SELECT fileVersion.id FROM FileVersion fileVersion
+                WHERE fileVersion.status = :pendingStatus
+                    AND fileVersion.uploadUrlExpiresAt <= :cutoff
+                    AND fileVersion.lastClientActivityAt <= :cutoff
+                    AND fileVersion.uploadUrlExpiryTracked = true
+                ORDER BY fileVersion.uploadUrlExpiresAt ASC, fileVersion.id ASC
+            """)
     List<UUID> findCleanupCandidates(
             @Param("pendingStatus") FileVersionStatus pendingStatus,
             @Param("cutoff") Instant cutoff,
@@ -54,18 +59,38 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
 
 
     @Query("""
-        SELECT fileVersion.id FROM FileVersion fileVersion
-        WHERE fileVersion.status = :cleanupStatus AND fileVersion.uploadUrlExpiryTracked = true
-        ORDER BY fileVersion.uploadUrlExpiresAt ASC,fileVersion.id ASC
-    """)
-    List<UUID> findPendingCleanups(@Param("cleanupStatus") FileVersionStatus cleanupStatus,Pageable pageable);
+                SELECT fileVersion.id FROM FileVersion fileVersion
+                WHERE fileVersion.status = :cleanupStatus
+                AND fileVersion.uploadUrlExpiryTracked = true
+                ORDER BY fileVersion.uploadUrlExpiresAt ASC,fileVersion.id ASC
+            """)
+    List<UUID> findPendingCleanups(@Param("cleanupStatus") FileVersionStatus cleanupStatus, Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
-        SELECT fileVersion FROM FileVersion fileVersion
-        WHERE fileVersion.id = :versionId
-    """)
+                SELECT fileVersion FROM FileVersion fileVersion
+                WHERE fileVersion.id = :versionId
+            """)
     Optional<FileVersion> findForCleanup(
             @Param("versionId") UUID versionId
     );
+
+    @Query("""
+                SELECT fileVersion.id FROM FileVersion fileVersion
+                WHERE fileVersion.status = :cleanupStatus
+                AND fileVersion.uploadUrlExpiryTracked = true
+                AND (
+                    fileVersion.lastCleanupAttemptAt IS NULL 
+                    OR 
+                    fileVersion.lastCleanupAttemptAt <= :retryBefore
+                )
+                ORDER BY COALESCE(fileVersion.lastCleanupAttemptAt,fileVersion.uploadUrlExpiresAt), fileVersion.id 
+            """)
+    List<UUID> findDueCleanupAttempts(
+            @Param("cleanupStatus") FileVersionStatus cleanupStatus,
+            @Param("retryBefore") Instant retryBefore,
+            Pageable pageable
+    );
+
 
 }

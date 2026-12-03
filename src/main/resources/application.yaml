@@ -18,3 +18,7 @@ spring:
     locations: classpath:db/migration
     validate-on-migrate: true
 
+omcryfio:
+  upload-cleanup:
+    scheduler-enabled: false
+

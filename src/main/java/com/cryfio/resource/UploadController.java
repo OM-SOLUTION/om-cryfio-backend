@@ -3,6 +3,7 @@ package com.cryfio.resource;
 import com.cryfio.authentication.session.AuthenticatedSession;
 import com.cryfio.common.api.ApiResponse;
 import com.cryfio.resource.dto.*;
+import com.cryfio.resource.services.UploadService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;

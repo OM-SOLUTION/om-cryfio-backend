@@ -1,11 +1,11 @@
-package com.cryfio.resource;
+package com.cryfio.resource.services;
 
 import com.cryfio.common.exception.ApiException;
 import com.cryfio.common.exception.ErrorCode;
 import com.cryfio.resource.domain.FileVersion;
-import com.cryfio.resource.domain.FileVersionStatus;
+import com.cryfio.resource.domain.enums.FileVersionStatus;
 import com.cryfio.resource.domain.Resource;
-import com.cryfio.resource.domain.ResourceType;
+import com.cryfio.resource.domain.enums.ResourceType;
 import com.cryfio.resource.dto.BrowseResourceResponse;
 import com.cryfio.resource.repository.FileVersionRepository;
 import com.cryfio.resource.repository.ResourceRepository;

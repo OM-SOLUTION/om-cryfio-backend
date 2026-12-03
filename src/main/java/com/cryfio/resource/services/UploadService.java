@@ -1,4 +1,4 @@
-package com.cryfio.resource;
+package com.cryfio.resource.services;
 
 import com.cryfio.account.domain.Account;
 import com.cryfio.account.registration.application.Base64ValueDecoder;
@@ -6,6 +6,8 @@ import com.cryfio.account.repository.AccountRepository;
 import com.cryfio.common.exception.ApiException;
 import com.cryfio.common.exception.ErrorCode;
 import com.cryfio.resource.domain.*;
+import com.cryfio.resource.domain.enums.FileVersionStatus;
+import com.cryfio.resource.domain.enums.ResourceType;
 import com.cryfio.resource.dto.*;
 import com.cryfio.resource.repository.FileVersionKeyEnvelopeRepository;
 import com.cryfio.resource.repository.FileVersionRepository;
@@ -30,6 +32,7 @@ public class UploadService {
     private final ResourceRepository resourceRepository;
     private final FileVersionRepository fileVersionRepository;
     private final FileVersionKeyEnvelopeRepository fileVersionKeyEnvelopeRepository;
+
     private final GarageUploadUrlService garageUploadUrlService;
 
     @Transactional
@@ -59,8 +62,8 @@ public class UploadService {
                 storageObjectKey,
                 request.encryptedSizeBytes()
         );
-        if(preparedUpload.multipart()){
-            abortMultipartUploadAfterRollback(storageObjectKey,preparedUpload.multipartUploadId());
+        if (preparedUpload.multipart()) {
+            abortMultipartUploadAfterRollback(storageObjectKey, preparedUpload.multipartUploadId());
         }
         FileVersion fileVersion = FileVersion.createPending(
                 file,
@@ -96,8 +99,8 @@ public class UploadService {
 
     @Transactional
     public CompleteUploadResponse completeUpload(UUID accountId, UUID versionId, CompleteUploadRequest request) {
-        FileVersion fileVersion = fileVersionRepository.findForCompletion(versionId, accountId)
-                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Upload was not found"));
+            FileVersion fileVersion = fileVersionRepository.findForUpdate(versionId, accountId)
+                    .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Upload was not found"));
 
         if (fileVersion.getStatus() != FileVersionStatus.PENDING_UPLOAD) {
             throw new ApiException(ErrorCode.CONFLICT, "Upload is not pending");
@@ -191,6 +194,7 @@ public class UploadService {
                 uploadParts
         );
     }
+
     private void completeMultipartUpload(FileVersion fileVersion, CompleteUploadRequest request) {
 
         int expectedPartCount = Math.toIntExact(
