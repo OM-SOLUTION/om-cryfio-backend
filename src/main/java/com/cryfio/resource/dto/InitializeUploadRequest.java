@@ -25,7 +25,7 @@ public record InitializeUploadRequest(
         int chunkCount,
 
         @NotEmpty(message = "At least one encrypted DEK envelope is required")
-        List<KeyEnvelopeRequest> keyEnvelopes
+        List< @NotNull(message = "Key envelope is required") @Valid KeyEnvelopeRequest> keyEnvelopes
 ){
         public record KeyEnvelopeRequest(
                 @NotNull(message = "Envelope recipient account ID is required")
