@@ -39,6 +39,18 @@ public class RegistrationController {
       );
       return ResponseEntity.ok(response);
     }
+    @PostMapping("/{accountId}/email-verification/resend")
+    public ResponseEntity<ApiResponse<Void>> resendEmailVerification(
+            @PathVariable UUID accountId
+    ){
+        registrationService.resendEmailVerification(accountId);
+        return ResponseEntity.ok(ApiResponse.success(
+                HttpStatus.OK.value(),
+                "VERIFICATION_CODE_SENT",
+                "Verification code sent successfully",
+                null
+        ));
+    }
     @PutMapping("encryption-material")
     public ResponseEntity<ApiResponse<CompleteRegistrationResponse>> uploadEncryptionMaterial(
             @RequestHeader(name = HttpHeaders.AUTHORIZATION,required = false) String authorizationHeader,

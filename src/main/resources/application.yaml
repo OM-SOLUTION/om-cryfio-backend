@@ -1,6 +1,4 @@
 spring:
-  profiles:
-    default: dev
   application:
     name: omcryfio-backend
 

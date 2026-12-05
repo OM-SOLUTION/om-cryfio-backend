@@ -8,6 +8,8 @@ import com.cryfio.authentication.srp.SrpConfiguration;
 import com.cryfio.common.exception.ApiException;
 import com.cryfio.common.exception.ErrorCode;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,7 +20,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.UUID;
-
+@Slf4j
 @Service
 @AllArgsConstructor
 public class RegistrationService {
@@ -72,7 +74,7 @@ public class RegistrationService {
     }
     @Transactional(noRollbackFor = ApiException.class)
     public VerifyEmailResponse verifyEmail(UUID accountId, VerifyEmailRequest request){
-        AccountEmailVerification verification = accountEmailVerificationRepository.findById(accountId)
+        AccountEmailVerification verification = accountEmailVerificationRepository.findForUpdate(accountId)
                 .orElseThrow(()-> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Email verification was not found"));
         Instant now = Instant.now();
 
@@ -103,6 +105,40 @@ public class RegistrationService {
                 account.getEmail(),
                 account.getStatus(),
                 registrationToken
+        );
+    }
+    @Transactional
+    public void resendEmailVerification(UUID accountId){
+        AccountEmailVerification verification = accountEmailVerificationRepository.findForUpdate(accountId)
+                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Email verification was not found"));
+
+        if(verification.getVerifiedAt() != null || verification.getAccount().getStatus() != AccountStatus.PENDING_REGISTRATION){
+            throw new ApiException(ErrorCode.CONFLICT, "Email verification is no longer pending");
+        }
+
+        Instant now = Instant.now();
+        if(now.isBefore(verification.getResendAvailableAt())){
+            throw new ApiException(ErrorCode.VERIFICATION_RESEND_TOO_SOON);
+        }
+
+        boolean previousCodeExpired = verification.isExpired(now);
+        if(!previousCodeExpired && verification.hasTooManyFailedAttempts()){
+            throw new ApiException(ErrorCode.VERIFICATION_ATTEMPTS_EXCEEDED);
+        }
+
+        String newCode = verificationCodeGenerator.generate();
+        Instant expiresAt = now.plus(VERIFICATION_CODE_TTL);
+
+        verification.replaceCode(
+                passwordEncoder.encode(newCode),
+                expiresAt,
+                now.plus(RESEND_COOLDOWN),
+                previousCodeExpired
+        );
+        verificationCodeSender.sendRegistrationCode(
+                verification.getAccount().getEmail(),
+                newCode,
+                expiresAt
         );
     }
     @Transactional
@@ -205,7 +241,11 @@ public class RegistrationService {
                 new TransactionSynchronization() {
                     @Override
                     public void afterCommit(){
-                        registrationTokenService.revoke(registrationToken);
+                        try{
+                            registrationTokenService.revoke(registrationToken);
+                        } catch (DataAccessException exception) {
+                            log.warn("Could not revoke the completed registration token; it will expire", exception);
+                        }
                     }
                 }
         );
