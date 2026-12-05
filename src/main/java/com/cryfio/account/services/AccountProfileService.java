@@ -1,4 +1,4 @@
-package com.cryfio.account;
+package com.cryfio.account.services;
 
 import com.cryfio.account.domain.Account;
 import com.cryfio.account.domain.AccountProfile;

@@ -1,4 +1,4 @@
-package com.cryfio.account.registration.dto;
+package com.cryfio.account.dto;
 
 import com.cryfio.account.domain.enums.AccountStatus;
 

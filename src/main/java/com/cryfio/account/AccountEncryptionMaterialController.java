@@ -1,6 +1,7 @@
 package com.cryfio.account;
 
 import com.cryfio.account.dto.AccountEncryptionMaterialResponse;
+import com.cryfio.account.services.AccountEncryptionMaterialService;
 import com.cryfio.authentication.session.AuthenticatedSession;
 import com.cryfio.common.api.ApiResponse;
 import lombok.RequiredArgsConstructor;
