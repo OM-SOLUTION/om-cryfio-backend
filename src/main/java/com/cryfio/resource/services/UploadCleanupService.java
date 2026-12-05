@@ -42,19 +42,7 @@ public class UploadCleanupService {
         );
     }
 
-    @Transactional(readOnly = true)
-    public List<UUID> findPendingCleanups(int pageNumber, int batchSize) {
-        if (pageNumber < 0) {
-            throw new IllegalArgumentException("Page number cannot be negative");
-        }
 
-        validateBatchSize(batchSize);
-
-        return fileVersionRepository.findPendingCleanups(
-                FileVersionStatus.CLEANUP_PENDING,
-                PageRequest.of(pageNumber, batchSize)
-        );
-    }
 
     @Transactional
     public boolean markForCleanup(UUID versionId) {
