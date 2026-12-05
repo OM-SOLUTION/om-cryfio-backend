@@ -1,7 +1,5 @@
 package com.cryfio.account.dto;
 
-import com.cryfio.account.registration.dto.UploadEncryptionMaterialRequest;
-
 public record AccountEncryptionMaterialResponse(
         short schemaVersion,
         EncryptionIdentity encryptionIdentity,

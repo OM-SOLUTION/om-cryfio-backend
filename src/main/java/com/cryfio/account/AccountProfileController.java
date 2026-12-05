@@ -1,6 +1,4 @@
 package com.cryfio.account;
-
-import com.cryfio.account.domain.AccountProfile;
 import com.cryfio.account.dto.AccountProfileResponse;
 import com.cryfio.authentication.session.AuthenticatedSession;
 import com.cryfio.common.api.ApiResponse;
