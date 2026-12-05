@@ -1,6 +1,6 @@
-package com.cryfio.account.registration.infrastructure;
+package com.cryfio.account.infrastructure;
 
-import com.cryfio.account.registration.application.VerificationCodeSender;
+import com.cryfio.account.services.VerificationCodeSender;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;

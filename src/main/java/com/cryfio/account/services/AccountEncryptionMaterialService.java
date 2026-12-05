@@ -1,4 +1,4 @@
-package com.cryfio.account;
+package com.cryfio.account.services;
 
 import com.cryfio.account.domain.AccountEncryptionMaterial;
 import com.cryfio.account.dto.AccountEncryptionMaterialResponse;

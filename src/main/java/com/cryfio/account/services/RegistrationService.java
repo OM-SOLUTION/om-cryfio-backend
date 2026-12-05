@@ -1,8 +1,8 @@
-package com.cryfio.account.registration.application;
+package com.cryfio.account.services;
 
 import com.cryfio.account.domain.*;
 import com.cryfio.account.domain.enums.AccountStatus;
-import com.cryfio.account.registration.dto.*;
+import com.cryfio.account.dto.*;
 import com.cryfio.account.repository.*;
 import com.cryfio.authentication.srp.SrpConfiguration;
 import com.cryfio.common.exception.ApiException;
