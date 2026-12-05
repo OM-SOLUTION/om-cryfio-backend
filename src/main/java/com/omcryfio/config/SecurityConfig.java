@@ -1,6 +1,9 @@
 package com.omcryfio.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.omcryfio.authentication.session.JwtSessionAuthenticationFilter;
+import com.omcryfio.security.RegistrationRateLimitFilter;
+import com.omcryfio.security.RegistrationRateLimiter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -16,7 +19,12 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtSessionAuthenticationFilter jwtSessionAuthenticationFilter) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            JwtSessionAuthenticationFilter jwtSessionAuthenticationFilter,
+            RegistrationRateLimiter registrationRateLimiter,
+            ObjectMapper objectMapper
+    ) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session ->session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -58,6 +66,7 @@ public class SecurityConfig {
 
                 )
                 .addFilterBefore(jwtSessionAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new RegistrationRateLimitFilter(registrationRateLimiter,objectMapper), JwtSessionAuthenticationFilter.class)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable);
 
