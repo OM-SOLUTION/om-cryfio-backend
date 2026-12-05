@@ -134,12 +134,12 @@ public class UploadService {
             throw exception;
         }
         if (!ciphertextMatches) {
-            try{
+            try {
                 garageUploadUrlService.deleteObject(finalObjectKey);
-            } catch ( RuntimeException exception) {
+            } catch (RuntimeException exception) {
                 log.warn("Could not delete failed verification object: {}", finalObjectKey, exception);
             }
-            throw new ApiException(ErrorCode.CONFLICT,"Uploaded ciphertext size or SHA-256 does not match");
+            throw new ApiException(ErrorCode.CONFLICT, "Uploaded ciphertext size or SHA-256 does not match");
         }
 
         Instant activatedAt = Instant.now();
@@ -164,27 +164,58 @@ public class UploadService {
 
     }
     @Transactional
-    public InitializeUploadResponse renewUploadUrls(UUID accountId,UUID versionId){
-        FileVersion fileVersion = fileVersionRepository.findForUpdate(versionId,accountId)
-                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Upload was not found"));
+    public InitializeUploadResponse renewUploadUrls(UUID accountId, UUID versionId) {
+        FileVersion fileVersion = fileVersionRepository.findForUpdate(versionId, accountId)
+                .orElseThrow(() -> new ApiException(
+                        ErrorCode.RESOURCE_NOT_FOUND,
+                        "Upload was not found"
+                ));
 
-        if(fileVersion.getStatus() != FileVersionStatus.PENDING_UPLOAD){
-            throw new ApiException(ErrorCode.CONFLICT,"Upload is not pending");
+        if (fileVersion.getStatus() != FileVersionStatus.PENDING_UPLOAD) {
+            throw new ApiException(ErrorCode.CONFLICT, "Upload is not pending");
         }
 
-        GarageUploadUrlService.PreparedUpload preparedUpload = garageUploadUrlService.renewUploadUrls(
-                fileVersion.getStorageObjectKey(),
-                fileVersion.getEncryptedSizeBytes(),
-                fileVersion.getMultipartUploadId()
-        );
+        if (fileVersion.getMultipartUploadId() != null) {
+            try {
+                garageUploadUrlService.findLatestCompletedPartTime(
+                        fileVersion.getStorageObjectKey(),
+                        fileVersion.getMultipartUploadId()
+                );
+            } catch (S3Exception exception) {
+                String errorCode = exception.awsErrorDetails() == null
+                        ? null
+                        : exception.awsErrorDetails().errorCode();
 
-        fileVersion.recordIssueUploadUrls(preparedUpload.lastUrlExpiresAt(),Instant.now());
-        List<InitializeUploadResponse.UploadPartResponse> uploadParts =preparedUpload.uploadParts()
-                .stream().map(part -> new InitializeUploadResponse.UploadPartResponse(
-                        part.partNumber(),
-                        part.expectedSizeBytes(),
-                        part.uploadUrl()
-                )).toList();
+                if (exception instanceof NoSuchUploadException
+                        || "NoSuchUpload".equals(errorCode)) {
+                    throw new ApiException(
+                            ErrorCode.CONFLICT,
+                            "Multipart upload is no longer available; start a new upload"
+                    );
+                }
+
+                throw exception;
+            }
+        }
+
+        GarageUploadUrlService.PreparedUpload preparedUpload =
+                garageUploadUrlService.renewUploadUrls(
+                        fileVersion.getStorageObjectKey(),
+                        fileVersion.getEncryptedSizeBytes(),
+                        fileVersion.getMultipartUploadId()
+                );
+
+        fileVersion.recordIssueUploadUrls(preparedUpload.lastUrlExpiresAt(), Instant.now());
+
+        List<InitializeUploadResponse.UploadPartResponse> uploadParts =
+                preparedUpload.uploadParts().stream()
+                        .map(part -> new InitializeUploadResponse.UploadPartResponse(
+                                part.partNumber(),
+                                part.expectedSizeBytes(),
+                                part.uploadUrl()
+                        ))
+                        .toList();
+
         return new InitializeUploadResponse(
                 fileVersion.getResource().getId(),
                 fileVersion.getId(),
@@ -197,8 +228,7 @@ public class UploadService {
 
     private void completeMultipartUpload(FileVersion fileVersion, CompleteUploadRequest request) {
 
-        int expectedPartCount = Math.toIntExact(
-                ((fileVersion.getEncryptedSizeBytes() - 1) / GarageUploadUrlService.MULTIPART_PART_SIZE_BYTES) + 1);
+        int expectedPartCount = Math.toIntExact(((fileVersion.getEncryptedSizeBytes() - 1) / GarageUploadUrlService.MULTIPART_PART_SIZE_BYTES) + 1);
 
         if (request.parts().size() != expectedPartCount) {
             throw new ApiException(ErrorCode.INVALID_REQUEST, "Incorrect number of multipart upload parts");
@@ -206,9 +236,7 @@ public class UploadService {
 
         Set<Integer> partNumbers = new HashSet<>();
         for (CompleteUploadRequest.CompletedUploadRequest part : request.parts()) {
-            if (
-                    part == null || part.partNumber() > expectedPartCount || !partNumbers.add(part.partNumber())
-            ) {
+            if (part == null || part.partNumber() > expectedPartCount || !partNumbers.add(part.partNumber())) {
                 throw new ApiException(ErrorCode.INVALID_REQUEST, "Multipart upload parts are invalid");
             }
         }
@@ -235,37 +263,34 @@ public class UploadService {
     }
 
     private void abortMultipartUploadAfterRollback(String storageObjectKey, String uploadId) {
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-                    @Override
-                    public void afterCompletion(int status) {
-                        if (status != TransactionSynchronization.STATUS_ROLLED_BACK) {
-                            return;
-                        }
-                        try {
-                            garageUploadUrlService.abortMultipartUpload(storageObjectKey, uploadId);
-                        } catch (RuntimeException exception) {
-                            log.warn("Could not abort multipart upload for object: {}", storageObjectKey, exception);
-                        }
-                    }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != TransactionSynchronization.STATUS_ROLLED_BACK) {
+                    return;
+                }
+                try {
+                    garageUploadUrlService.abortMultipartUpload(storageObjectKey, uploadId);
+                } catch (RuntimeException exception) {
+                    log.warn("Could not abort multipart upload for object: {}", storageObjectKey, exception);
+                }
+            }
 
                 }
         );
     }
 
     private void deleteTemporaryObjectAfterCommit(String temporaryObjectKey) {
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        try {
-                            garageUploadUrlService.deleteObject(temporaryObjectKey);
-                        } catch (RuntimeException exception) {
-                            log.warn("Could not delete temporary upload object: {}", temporaryObjectKey, exception);
-                        }
-                    }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    garageUploadUrlService.deleteObject(temporaryObjectKey);
+                } catch (RuntimeException exception) {
+                    log.warn("Could not delete temporary upload object: {}", temporaryObjectKey, exception);
                 }
-        );
+            }
+        });
     }
 
     private Resource findDestinationFolder(UUID parentFolderId, UUID accountId) {

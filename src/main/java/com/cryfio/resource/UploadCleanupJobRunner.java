@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "cryfio.upload-cleanup.run-once",havingValue = "true")
+@ConditionalOnProperty(name = "omcryfio.upload-cleanup.run-once",havingValue = "true")
 public class UploadCleanupJobRunner implements ApplicationRunner {
     private final UploadCleanupBatchService uploadCleanupBatchService;
 
