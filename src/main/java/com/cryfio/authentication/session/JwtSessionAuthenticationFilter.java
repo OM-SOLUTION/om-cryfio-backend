@@ -1,5 +1,8 @@
 package com.cryfio.authentication.session;
 
+
+import com.cryfio.account.domain.enums.AccountStatus;
+import com.cryfio.account.repository.AccountSessionRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,6 +18,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,7 +26,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class JwtSessionAuthenticationFilter extends OncePerRequestFilter {
     private final JwtDecoder jwtDecoder;
-    private final SessionRegistryService sessionRegistryService;
+    private final AccountSessionRepository accountSessionRepository;
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -49,7 +53,7 @@ public class JwtSessionAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
             UUID sessionId = UUID.fromString(sessionIdClaim);
-            if(!sessionRegistryService.isActive(sessionId,accountId)){
+            if(!isSessionActive(sessionId,accountId)){
                 sendUnauthorized(response);
                 return;
             }
@@ -68,7 +72,14 @@ public class JwtSessionAuthenticationFilter extends OncePerRequestFilter {
 
 
     }
-
+    private boolean isSessionActive(UUID sessionId,UUID accountId){
+        return accountSessionRepository.existsAccountByIdAndAccount_IdAndAccount_StatusAndRevokedAtIsNullAndExpiresAtAfter(
+                sessionId,
+                accountId,
+                AccountStatus.ACTIVE,
+                Instant.now()
+        );
+    }
     private void sendUnauthorized(HttpServletResponse response) throws IOException {
         response.sendError(HttpServletResponse.SC_UNAUTHORIZED,"Invalid or revoked access token");
     }

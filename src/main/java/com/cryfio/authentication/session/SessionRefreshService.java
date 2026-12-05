@@ -1,6 +1,5 @@
 package com.cryfio.authentication.session;
 
-import com.cryfio.account.domain.Account;
 import com.cryfio.account.domain.AccountSession;
 import com.cryfio.account.domain.enums.AccountStatus;
 import com.cryfio.account.repository.AccountSessionRepository;
@@ -19,7 +18,7 @@ import java.time.Instant;
 public class SessionRefreshService {
     private final AccountSessionRepository accountSessionRepository;
     private final SessionTokenService sessionTokenService;
-    private final SessionRegistryService sessionRegistryService;
+
 
     @Transactional
     public RefreshTokenResponse refresh(RefreshTokenRequest request){
@@ -28,10 +27,7 @@ public class SessionRefreshService {
                 .findByRefreshTokenHashForUpdate(refreshTokenHash)
                 .orElseThrow(this::invalidRefreshToken);
         Instant now = Instant.now();
-        if(!session.isUsable(now) ||
-            session.getAccount().getStatus() != AccountStatus.ACTIVE ||
-            !sessionRegistryService.isActive(session.getId(),session.getAccount().getId())
-        ){
+        if(!session.isUsable(now) || session.getAccount().getStatus() != AccountStatus.ACTIVE ){
             throw invalidRefreshToken();
         }
         SessionTokenService.RefreshToken nextRefreshToken = sessionTokenService.rotateRefreshToken(session.getExpiresAt());
