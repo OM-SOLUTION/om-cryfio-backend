@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.NoSuchUploadException;
 
 import java.time.Instant;
 import java.util.*;
@@ -99,8 +100,8 @@ public class UploadService {
 
     @Transactional
     public CompleteUploadResponse completeUpload(UUID accountId, UUID versionId, CompleteUploadRequest request) {
-            FileVersion fileVersion = fileVersionRepository.findForUpdate(versionId, accountId)
-                    .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Upload was not found"));
+        FileVersion fileVersion = fileVersionRepository.findForUpdate(versionId, accountId)
+                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Upload was not found"));
 
         if (fileVersion.getStatus() != FileVersionStatus.PENDING_UPLOAD) {
             throw new ApiException(ErrorCode.CONFLICT, "Upload is not pending");
@@ -115,31 +116,38 @@ public class UploadService {
             completeMultipartUpload(fileVersion, request);
         }
         String finalObjectKey = "objects/verified/" + fileVersion.getId();
-        boolean ciphertextMatches;
-        try {
-            garageUploadUrlService.copyObject(
-                    temporaryObjectKey,
-                    finalObjectKey
-            );
 
-            ciphertextMatches = garageUploadUrlService.matchesExpectedObject(
-                    finalObjectKey,
-                    fileVersion.getEncryptedSizeBytes(),
-                    fileVersion.getCiphertextSha256()
-            );
+        try {
+            garageUploadUrlService.copyObject(temporaryObjectKey, finalObjectKey);
+
+            try {
+                boolean ciphertextMatches = garageUploadUrlService.matchesExpectedObject(
+                        finalObjectKey,
+                        fileVersion.getEncryptedSizeBytes(),
+                        fileVersion.getCiphertextSha256()
+                );
+
+                if (!ciphertextMatches) {
+                    throw new ApiException(
+                            ErrorCode.CONFLICT,
+                            "Uploaded ciphertext size or SHA-256 does not match"
+                    );
+                }
+            } catch (RuntimeException verificationException) {
+                try {
+                    garageUploadUrlService.deleteObject(finalObjectKey);
+                } catch (RuntimeException cleanupException) {
+                    log.warn("Could not delete failed verification object: {}", finalObjectKey, cleanupException);
+                }
+
+                throw verificationException;
+            }
         } catch (S3Exception exception) {
             if (exception.statusCode() == 404) {
                 throw new ApiException(ErrorCode.CONFLICT, "Uploaded ciphertext was not found in storage");
             }
+
             throw exception;
-        }
-        if (!ciphertextMatches) {
-            try {
-                garageUploadUrlService.deleteObject(finalObjectKey);
-            } catch (RuntimeException exception) {
-                log.warn("Could not delete failed verification object: {}", finalObjectKey, exception);
-            }
-            throw new ApiException(ErrorCode.CONFLICT, "Uploaded ciphertext size or SHA-256 does not match");
         }
 
         Instant activatedAt = Instant.now();
