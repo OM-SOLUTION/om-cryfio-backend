@@ -1,6 +1,6 @@
 package com.cryfio.resource.dto;
 
-import com.cryfio.resource.domain.ResourceType;
+import com.cryfio.resource.domain.enums.ResourceType;
 
 import java.time.Instant;
 import java.util.UUID;

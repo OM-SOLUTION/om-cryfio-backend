@@ -4,6 +4,7 @@ import com.cryfio.authentication.session.AuthenticatedSession;
 import com.cryfio.common.api.ApiResponse;
 import com.cryfio.resource.dto.CreateFolderRequest;
 import com.cryfio.resource.dto.CreateFolderResponse;
+import com.cryfio.resource.services.FolderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

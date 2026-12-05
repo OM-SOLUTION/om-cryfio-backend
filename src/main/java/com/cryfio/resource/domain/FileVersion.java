@@ -1,6 +1,8 @@
 package com.cryfio.resource.domain;
 
 import com.cryfio.account.domain.Account;
+import com.cryfio.resource.domain.enums.FileVersionStatus;
+import com.cryfio.resource.domain.enums.ResourceType;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -41,6 +43,15 @@ public class FileVersion {
     @Column(name = "upload_url_expires_at", nullable = false)
     private Instant uploadUrlExpiresAt;
 
+    @Column(name = "last_client_activity_at", nullable = false)
+    private Instant lastClientActivityAt;
+
+    @Column(name = "upload_url_expiry_tracked", nullable = false)
+    private boolean uploadUrlExpiryTracked;
+
+    @Column(name = "last_cleanup_attempt_at")
+    private Instant lastCleanupAttemptAt;
+
     @Column(name = "plaintext_size_bytes", nullable = false)
     private long plaintextSizeBytes;
 
@@ -56,6 +67,8 @@ public class FileVersion {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "uploaded_by_account_id", nullable = false)
     private Account uploadedBy;
+
+
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -87,8 +100,8 @@ public class FileVersion {
         }
 
         if (storageObjectKey == null ||
-            storageObjectKey.isBlank() ||
-            storageObjectKey.length() > 255
+                storageObjectKey.isBlank() ||
+                storageObjectKey.length() > 255
         ) {
             throw new IllegalArgumentException("Storage object key is invalid");
         }
@@ -115,6 +128,7 @@ public class FileVersion {
         this.status = FileVersionStatus.PENDING_UPLOAD;
         this.storageObjectKey = storageObjectKey;
         this.uploadUrlExpiresAt = Objects.requireNonNull(uploadUrlExpiresAt, "Upload URL expiry is required");
+        this.uploadUrlExpiryTracked = true;
         this.plaintextSizeBytes = plaintextSizeBytes;
         this.encryptedSizeBytes = encryptedSizeBytes;
         this.ciphertextSha256 = ciphertextSha256;
@@ -166,21 +180,75 @@ public class FileVersion {
         this.status = FileVersionStatus.ACTIVE;
         this.activatedAt = Objects.requireNonNull(activatedAt, "Activation time is required");
     }
-    public void activateFinalCopy(String finalObjectKey,Instant activatedAt){
-        if(this.status != FileVersionStatus.PENDING_UPLOAD){
+
+    public void activateFinalCopy(String finalObjectKey, Instant activatedAt) {
+        if (this.status != FileVersionStatus.PENDING_UPLOAD) {
             throw new IllegalArgumentException("Only a pending upload can be activated");
         }
-        if(finalObjectKey == null || finalObjectKey.isBlank() || finalObjectKey.length() > 255){
+        if (finalObjectKey == null || finalObjectKey.isBlank() || finalObjectKey.length() > 255) {
             throw new IllegalArgumentException("Final storage object key is invalid");
         }
-        Instant activationTime = Objects.requireNonNull(activatedAt,"Activation time is required");
+        Instant activationTime = Objects.requireNonNull(activatedAt, "Activation time is required");
         this.storageObjectKey = finalObjectKey;
         this.status = FileVersionStatus.ACTIVE;
         this.activatedAt = activationTime;
     }
 
+    public void markForCleanup() {
+        if (this.status != FileVersionStatus.PENDING_UPLOAD) {
+            throw new IllegalStateException("Only pending uploads can be marked for cleanup");
+        }
+        if (!this.uploadUrlExpiryTracked) {
+            throw new IllegalStateException("Upload URL expiry is not tracked");
+        }
+        this.status = FileVersionStatus.CLEANUP_PENDING;
+    }
+
+    public void recordClientActivity(Instant activatedAt) {
+        if (this.status != FileVersionStatus.PENDING_UPLOAD)
+            throw new IllegalStateException("Only pending uploads can record client activity");
+        Instant newActivityAt = Objects.requireNonNull(activatedAt, "Activity time is required");
+        if (this.lastClientActivityAt == null || newActivityAt.isAfter(this.lastClientActivityAt))
+            this.lastClientActivityAt = newActivityAt;
+
+    }
+
+    public void recordIssueUploadUrls(Instant lastUrlExpiresAt, Instant activityAt) {
+        if (this.status != FileVersionStatus.PENDING_UPLOAD) {
+            throw new IllegalStateException("Only pending uploads can receive new URLs");
+        }
+        Instant newExpiry = Objects.requireNonNull(lastUrlExpiresAt, "Upload URL expiry is required");
+        Instant activityTime = Objects.requireNonNull(activityAt, "Activity time is required");
+
+        if (newExpiry.isAfter(this.uploadUrlExpiresAt)) {
+            this.uploadUrlExpiresAt = newExpiry;
+        }
+        recordClientActivity(activityTime);
+
+
+    }
+
+    public void recordCleanupAttempt(Instant attemptAt) {
+        if (this.status != FileVersionStatus.CLEANUP_PENDING || !this.uploadUrlExpiryTracked) {
+            throw new IllegalStateException("Upload is not eligible for a cleanup attempt");
+        }
+        Instant newAttemptAt = Objects.requireNonNull(attemptAt, "Cleanup attempt time is required");
+        if (this.lastCleanupAttemptAt == null || newAttemptAt.isAfter(this.lastCleanupAttemptAt)) {
+            this.lastCleanupAttemptAt = newAttemptAt;
+        }
+    }
+
+    public void markCleaned(){
+        if(this.status != FileVersionStatus.CLEANUP_PENDING){
+            throw new IllegalArgumentException("Only uploads pending cleanup can be marked as cleaned");
+        }
+        this.status = FileVersionStatus.CLEANED;
+    }
+
     @PrePersist
     private void onCreate() {
-        this.createdAt = Instant.now();
+        Instant now = Instant.now();
+        this.createdAt = now;
+        this.lastClientActivityAt = now;
     }
 }

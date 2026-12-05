@@ -1,8 +1,8 @@
 package com.cryfio.resource.repository;
 
-import com.cryfio.resource.domain.FileVersionStatus;
+import com.cryfio.resource.domain.enums.FileVersionStatus;
 import com.cryfio.resource.domain.Resource;
-import com.cryfio.resource.domain.ResourceType;
+import com.cryfio.resource.domain.enums.ResourceType;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
