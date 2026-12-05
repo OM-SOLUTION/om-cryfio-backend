@@ -14,10 +14,11 @@ import java.io.IOException;
 
 
 public class RegistrationRateLimitFilter extends OncePerRequestFilter {
-    private final RegistrationRateLimiter rateLimiter;
+
+    private final RequestRateLimiter rateLimiter;
     private final ObjectMapper objectMapper;
 
-    public RegistrationRateLimitFilter(RegistrationRateLimiter rateLimiter, ObjectMapper objectMapper) {
+    public RegistrationRateLimitFilter(RequestRateLimiter  rateLimiter, ObjectMapper objectMapper) {
         this.rateLimiter = rateLimiter;
         this.objectMapper = objectMapper;
     }
@@ -35,7 +36,12 @@ public class RegistrationRateLimitFilter extends OncePerRequestFilter {
         final boolean allowed;
 
         try {
-            allowed = rateLimiter.allow(request.getRemoteAddr());
+            allowed = rateLimiter.allow(
+                    "registration",
+                    request.getRemoteAddr(),
+                    10,
+                    60
+            );
         } catch (DataAccessException | IllegalStateException exception) {
             response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
             response.setContentType("application/json");
