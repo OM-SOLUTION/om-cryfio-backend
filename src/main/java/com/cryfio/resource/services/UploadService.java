@@ -1,7 +1,7 @@
 package com.cryfio.resource.services;
 
 import com.cryfio.account.domain.Account;
-import com.cryfio.account.registration.application.Base64ValueDecoder;
+import com.cryfio.account.services.Base64ValueDecoder;
 import com.cryfio.account.repository.AccountRepository;
 import com.cryfio.common.exception.ApiException;
 import com.cryfio.common.exception.ErrorCode;

@@ -1,7 +1,7 @@
 package com.cryfio.account;
 
-import com.cryfio.account.registration.dto.*;
-import com.cryfio.account.registration.application.RegistrationService;
+import com.cryfio.account.dto.*;
+import com.cryfio.account.services.RegistrationService;
 import com.cryfio.common.api.ApiResponse;
 import com.cryfio.common.exception.ApiException;
 import com.cryfio.common.exception.ErrorCode;

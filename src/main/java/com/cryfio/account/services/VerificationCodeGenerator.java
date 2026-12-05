@@ -1,4 +1,4 @@
-package com.cryfio.account.registration.application;
+package com.cryfio.account.services;
 
 import org.springframework.stereotype.Component;
 
