@@ -28,8 +28,9 @@ import java.util.Set;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RequiredArgsConstructor
-public class AuthenticationRequestSizeFilter extends OncePerRequestFilter {
-    private static final int MAX_BODY_BYTES = 16 * 1024;
+public class PublicRequestSizeFilter extends OncePerRequestFilter {
+    private static final int AUTH_MAX_BODY_BYTES = 16 * 1024;
+    private static final int REGISTRATION_MAX_BODY_BYTES = 64 * 1024;
     private static final Set<String> PROTECTED_PATHS = Set.of(
             "/api/v1/auth/srp/start",
             "/api/v1/auth/srp/finish",
@@ -39,24 +40,46 @@ public class AuthenticationRequestSizeFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !"POST".equalsIgnoreCase(request.getMethod()) || !PROTECTED_PATHS.contains(request.getServletPath());
+        return maxBodyBytesFor(request) == 0;
+    }
+
+    private int maxBodyBytesFor(HttpServletRequest request) {
+        String method = request.getMethod();
+        String path = request.getServletPath();
+
+        if ("POST".equalsIgnoreCase(method) && PROTECTED_PATHS.contains(path)) {
+            return AUTH_MAX_BODY_BYTES;
+        }
+
+        boolean registrationPost = "POST".equalsIgnoreCase(method)
+                && (path.equals("/api/v1/registrations") || path.startsWith("/api/v1/registrations/"));
+
+        boolean encryptionMaterialPut = "PUT".equalsIgnoreCase(method)
+                && path.equals("/api/v1/registrations/encryption-material");
+
+        if (registrationPost || encryptionMaterialPut) {
+            return REGISTRATION_MAX_BODY_BYTES;
+        }
+
+        return 0;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-        if (request.getContentLengthLong() > MAX_BODY_BYTES){
-            sendPayLoadTooLarge(response);
+        int maxBodyBytes = maxBodyBytesFor(request);
+        if (request.getContentLengthLong() > maxBodyBytes) {
+            sendPayLoadTooLarge(response, maxBodyBytes);
             return;
         }
-        byte[] body = request.getInputStream().readNBytes(MAX_BODY_BYTES+1);
-        if(body.length > MAX_BODY_BYTES){
-            sendPayLoadTooLarge(response);
+        byte[] body = request.getInputStream().readNBytes(maxBodyBytes + 1);
+        if (body.length > maxBodyBytes) {
+            sendPayLoadTooLarge(response, maxBodyBytes);
             return;
         }
-        filterChain.doFilter(new BufferedBodyRequest(request,body),response);
+        filterChain.doFilter(new BufferedBodyRequest(request, body), response);
     }
 
-    private void sendPayLoadTooLarge(HttpServletResponse response) throws IOException {
+    private void sendPayLoadTooLarge(HttpServletResponse response, int maxBodyBytes) throws IOException {
         response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
         response.setContentType("application/json");
         objectMapper.writeValue(
@@ -64,7 +87,7 @@ public class AuthenticationRequestSizeFilter extends OncePerRequestFilter {
                 ApiResponse.error(
                         HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE,
                         "REQUEST_BODY_TOO_LARGE",
-                        "Authentication request body exceeds 16 KiB",
+                        "Request body exceeds " + maxBodyBytes + " bytes",
                         List.of()
                 )
         );
