@@ -38,6 +38,9 @@ public class AccountSession {
     @Column(name = "device_name", nullable = false, length = 128)
     private String deviceName;
 
+    @Column(name = "device_public_jwk", length = 1024)
+    private String devicePublicJwk;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -58,26 +61,30 @@ public class AccountSession {
             Account account,
             byte[] refreshTokenHash,
             String deviceName,
-            Instant expiresAt
+            Instant expiresAt,
+            String devicePublicJwk
     ) {
         this.id = UUID.randomUUID();
         this.account = Objects.requireNonNull(account, "Account is required");
         this.refreshTokenHash = requireRefreshTokenHash(refreshTokenHash);
         this.deviceName = normalizeDeviceName(deviceName);
         this.expiresAt = Objects.requireNonNull(expiresAt, "Expiry time is required");
+        this.devicePublicJwk = Objects.requireNonNull(devicePublicJwk,"Device public key is required");
     }
 
     public static AccountSession create(
             Account account,
             byte[] refreshTokenHash,
             String deviceName,
-            Instant expiresAt
+            Instant expiresAt,
+            String devicePublicJwk
     ) {
         return new AccountSession(
                 account,
                 refreshTokenHash,
                 deviceName,
-                expiresAt
+                expiresAt,
+                devicePublicJwk
         );
     }
 

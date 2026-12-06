@@ -24,3 +24,7 @@ storage:
     access-key: ${GARAGE_ACCESS_KEY}
     secret-key: ${GARAGE_SECRET_KEY}
     bucket: ${GARAGE_BUCKET}
+
+omcryfio:
+  auth:
+    refresh-proof-uri: ${OMCRYFIO_REFRESH_PROOF_URI:http://localhost:8080/api/v1/auth/refresh}

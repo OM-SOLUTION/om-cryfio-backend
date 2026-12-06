@@ -3,6 +3,7 @@ package com.omcryfio.authentication.session;
 import com.omcryfio.account.domain.AccountSession;
 import com.omcryfio.account.domain.enums.AccountStatus;
 import com.omcryfio.account.repository.AccountSessionRepository;
+import com.omcryfio.account.repository.DeviceRefreshProofRepository;
 import com.omcryfio.account.repository.UsedRefreshTokenRepository;
 import com.omcryfio.authentication.dto.RefreshTokenRequest;
 import com.omcryfio.authentication.dto.RefreshTokenResponse;
@@ -23,6 +24,8 @@ public class SessionRefreshService {
     private final AccountSessionRepository accountSessionRepository;
     private final UsedRefreshTokenRepository usedRefreshTokenRepository;
     private final SessionTokenService sessionTokenService;
+    private final DeviceRefreshProofRepository deviceRefreshProofRepository;
+    private final DeviceRefreshProofValidator devicePublicKeyValidator;
 
 
     @Transactional(noRollbackFor = RefreshTokenReuseException.class)
@@ -33,9 +36,13 @@ public class SessionRefreshService {
                 .findByRefreshTokenHashForUpdate(refreshTokenHash)
                 .orElse(null);
 
-        if(session == null){
-            revokeSessionForReusedToken(refreshTokenHash);
-            throw invalidRefreshToken();
+        boolean reusedToken = session == null;
+        if(reusedToken){
+            UUID sessionId = usedRefreshTokenRepository.findByTokenHash(refreshTokenHash)
+                    .map(usedToken -> usedToken.getSession().getId())
+                    .orElseThrow(this::invalidRefreshToken);
+            session = accountSessionRepository.findByIdForUpdate(sessionId)
+                    .orElseThrow(this::invalidRefreshToken);
         }
 
         Instant now = Instant.now();
@@ -43,9 +50,35 @@ public class SessionRefreshService {
         if(!session.isUsable(now) || session.getAccount().getStatus() != AccountStatus.ACTIVE ){
             throw invalidRefreshToken();
         }
+        String proofId = devicePublicKeyValidator.validate(
+                request.deviceRefreshProof(),
+                session.getDevicePublicJwk(),
+                request.refreshToken()
+        );
+        int inserted = deviceRefreshProofRepository.recordIfNew(
+                UUID.randomUUID(),
+                session.getId(),
+                proofId,
+                Instant.now().plusSeconds(120)
+        );
+
+        if (inserted == 0){
+            throw invalidRefreshToken();
+        }
+
+        if(reusedToken){
+            session.revoke(Instant.now());
+            throw new RefreshTokenReuseException();
+        }
+
         SessionTokenService.RefreshToken nextRefreshToken = sessionTokenService.rotateRefreshToken(session.getExpiresAt());
-        usedRefreshTokenRepository.save(UsedRefreshToken.create(refreshTokenHash,session,now));
+
+        usedRefreshTokenRepository.save(
+                UsedRefreshToken.create(refreshTokenHash,session,now)
+        );
+
         session.rotateRefreshToken(nextRefreshToken.hash());
+
         String accessToken = sessionTokenService.createAccessToken(
                 session.getAccount().getId(),
                 session.getId(),
@@ -54,24 +87,6 @@ public class SessionRefreshService {
         return new RefreshTokenResponse(accessToken,nextRefreshToken.value());
     }
 
-    private void revokeSessionForReusedToken(byte[] refreshTokenHash){
-        UUID sessionId = usedRefreshTokenRepository.findByTokenHash(refreshTokenHash)
-                .map(usedRefreshToken -> usedRefreshToken.getSession().getId())
-                .orElse(null);
-
-        if(sessionId == null){
-            return;
-        }
-
-        AccountSession session = accountSessionRepository.findByIdForUpdate(sessionId)
-                .orElse(null);
-
-        Instant now  = Instant.now();
-        if(session != null && session.isUsable(now)){
-            session.revoke(now);
-            throw new RefreshTokenReuseException();
-        }
-    }
     private ApiException invalidRefreshToken(){
         return new ApiException(ErrorCode.UNAUTHORIZED,"Invalid, expired, or revoked refresh token");
     }
