@@ -30,8 +30,10 @@ public interface AccountSessionRepository extends JpaRepository<AccountSession, 
                 WHERE session.refreshTokenHash = :refreshTokenHash
             """)
     Optional<AccountSession> findByRefreshTokenHashForUpdate(@Param("refreshTokenHash") byte[] refreshTokenHash);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AccountSession> findByIdAndAccount_Id(UUID sessionId, UUID accountId);
+
     @Transactional(readOnly = true)
     boolean existsAccountByIdAndAccount_IdAndAccount_StatusAndRevokedAtIsNullAndExpiresAtAfter(
             UUID sessionId,
@@ -39,4 +41,10 @@ public interface AccountSessionRepository extends JpaRepository<AccountSession, 
             AccountStatus status,
             Instant now
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+                SELECT session FROM AccountSession session WHERE session.id = :sessionId
+            """)
+    Optional<AccountSession> findByIdForUpdate(@Param("sessionId") UUID sessionId);
 }
