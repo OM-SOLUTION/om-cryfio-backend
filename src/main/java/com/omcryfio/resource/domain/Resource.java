@@ -54,6 +54,9 @@ public class Resource {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     @Version
     @Column(name = "lock_version", nullable = false)
     private long lockVersion;
@@ -105,6 +108,27 @@ public class Resource {
         if(finalDot <= 0 || finalDot == normalizedName.length() -1)
             return null;
         return normalizedName.substring(finalDot+1).toLowerCase(Locale.ROOT);
+    }
+
+    public boolean isInRecycleBin(){
+        return deletedAt != null;
+    }
+
+    public void moveToRecycleBin(Instant deletedAt){
+        if(resourceType != ResourceType.FILE){
+            throw new IllegalStateException("Only files can be moved to the Recycle Bin");
+        }
+        if(isInRecycleBin()){
+            throw new IllegalStateException("File is already in the Recycle Bin");
+        }
+        this.deletedAt = Objects.requireNonNull(deletedAt,"Deletion time is required");
+    }
+
+    public void restoreFromRecycleBin(){
+        if(!isInRecycleBin()){
+            throw new IllegalStateException("File is not in the Recycle Bin");
+        }
+        this.deletedAt = null;
     }
 
     private static String normalizeName(String name) {
