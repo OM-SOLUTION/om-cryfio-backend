@@ -83,5 +83,12 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
             Pageable pageable
     );
 
+    boolean existsByResource_IdAndStatusIn(UUID resourceId,Collection<FileVersionStatus> statuses);
+
+    @Query("""
+                SELECT fileVersion.storageObjectKey FROM FileVersion fileVersion
+                WHERE fileVersion.resource.id = :resourceId
+            """)
+    List<String> findStorageObjectKeysByResourceId(@Param("resourceId") UUID resourceId);
 
 }

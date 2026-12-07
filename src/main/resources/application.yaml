@@ -18,5 +18,8 @@ spring:
 
 omcryfio:
   upload-cleanup:
-    scheduler-enabled: false
+    scheduler-enabled: true
+
+  recycle-bin-purge:
+    scheduler-enabled: true
 

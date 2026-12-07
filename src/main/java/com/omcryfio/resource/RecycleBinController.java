@@ -72,4 +72,18 @@ public class RecycleBinController {
                 null
         ));
     }
+
+    @DeleteMapping("/{resourceId}/permanent")
+    public ResponseEntity<ApiResponse<Void>> requestPermanentDeletion(
+            @AuthenticationPrincipal AuthenticatedSession currentSession,
+            @PathVariable UUID resourceId
+    ){
+        recycleBinService.requestPermanentDeletion(currentSession.accountId(),resourceId);
+        return ResponseEntity.accepted().body(ApiResponse.success(
+                HttpStatus.ACCEPTED.value(),
+                "FILE_PURGE_REQUESTED",
+                "Permanent file deletion has been requested",
+                null
+        ));
+    }
 }

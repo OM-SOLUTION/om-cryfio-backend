@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -69,6 +70,30 @@ public class RecycleBinService {
         if(!resource.isInRecycleBin()){
             throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "File was not found in the Recycle Bin");
         }
+        if(resource.getPurgeStartedAt() != null){
+            throw new ApiException(ErrorCode.CONFLICT,"File is being permanently deleted");
+        }
         resource.restoreFromRecycleBin();
+    }
+    
+    @Transactional
+    public void requestPermanentDeletion(UUID accountId,UUID resourceId){
+        Resource resource = resourceRepository.findOwnedForUpdate(resourceId,accountId)
+                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"File was not found in the Recycle Bin"));
+
+        if(!resource.isInRecycleBin() || resource.getResourceType() != ResourceType.FILE){
+            throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"File was not found in the Recycle Bin");
+        }
+
+        if(resource.getPurgeStartedAt() != null){
+            // A previous request or the automatic process already started the purge.
+            return;
+        }
+        boolean uploadCleanupInProgress = fileVersionRepository.existsByResource_IdAndStatusIn(resourceId, List.of(FileVersionStatus.PENDING_UPLOAD,FileVersionStatus.CLEANUP_PENDING));
+
+        if(uploadCleanupInProgress){
+            throw new ApiException(ErrorCode.CONFLICT,"The file cannot be permanently deleted while upload cleanup is in progress");
+        }
+        resource.startPurgeImmediately(Instant.now());
     }
 }

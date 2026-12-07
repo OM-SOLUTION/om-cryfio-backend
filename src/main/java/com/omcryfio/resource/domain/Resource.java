@@ -7,6 +7,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
@@ -17,6 +18,7 @@ import java.util.UUID;
 @Table(name = "resources")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Resource {
+    public static final Duration RECYCLE_BIN_RETENTION = Duration.ofDays(7);
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false, updatable = false)
@@ -57,6 +59,12 @@ public class Resource {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    @Column(name = "purge_started_at")
+    private Instant purgeStartedAt;
+
+    @Column(name = "purge_last_attempt_at")
+    private Instant purgeLastAttemptAt;
+
     @Version
     @Column(name = "lock_version", nullable = false)
     private long lockVersion;
@@ -94,6 +102,7 @@ public class Resource {
             this.fileExtension = extractFileExtension(normalizedName);
         }
     }
+
     public void moveTo(Resource newParentFolder,Account modifiedBy){
         if(newParentFolder != null && newParentFolder.getResourceType() != ResourceType.FOLDER){
             throw new IllegalArgumentException("The destination must be a folder");
@@ -101,6 +110,7 @@ public class Resource {
         this.parentFolder = newParentFolder;
         this.modifiedBy = Objects.requireNonNull(modifiedBy,"Modifier is required");
     }
+
     public static String extractFileExtension(String fileName){
         Objects.requireNonNull(fileName,"File name is required");
         String normalizedName = fileName.trim();
@@ -128,9 +138,47 @@ public class Resource {
         if(!isInRecycleBin()){
             throw new IllegalStateException("File is not in the Recycle Bin");
         }
+        if(purgeStartedAt != null){
+            throw new IllegalStateException("File purge has already started");
+        }
         this.deletedAt = null;
     }
 
+    public void startPurge(Instant now){
+        Objects.requireNonNull(now,"Purge time is required");
+        if(!isInRecycleBin()){
+            throw new IllegalStateException("File is not in the Recycle Bin");
+        }
+
+        if(purgeStartedAt != null){
+            throw new IllegalStateException("File purge has already started");
+        }
+
+        if(now.isBefore(deletedAt.plus(RECYCLE_BIN_RETENTION))){
+            throw new IllegalStateException("Recycle Bin retention has not expired");
+        }
+
+        this.purgeStartedAt = now;
+
+    }
+
+    public void startPurgeImmediately(Instant now){
+        Objects.requireNonNull(now,"Purge time is required");
+        if(!isInRecycleBin()){
+            throw new IllegalArgumentException("File is not in the Recycle Bin");
+        }
+        if(purgeStartedAt != null){
+            throw new IllegalArgumentException("File purge has already started");
+        }
+        this.purgeStartedAt = now;
+    }
+
+    public void recordPurgeAttempt(Instant attemptAt){
+        if(purgeStartedAt == null){
+            throw new IllegalStateException("File purge has not started");
+        }
+        this.purgeLastAttemptAt = Objects.requireNonNull(attemptAt,"Purge attempt time is required");
+    }
     private static String normalizeName(String name) {
         if (name == null) {
             throw new IllegalArgumentException("Folder name is required");
