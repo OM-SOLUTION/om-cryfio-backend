@@ -21,6 +21,9 @@ spring:
     validate-on-migrate: true
 
 omcryfio:
+  auth:
+    refresh-proof-uri: ${OMCRYFIO_REFRESH_PROOF_URI}
+
   upload-cleanup:
     scheduler-enabled: true
 
