@@ -20,15 +20,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.UUID;
+
 @Slf4j
 @Service
 @AllArgsConstructor
 public class RegistrationService {
     private static final Duration VERIFICATION_CODE_TTL = Duration.ofMinutes(10);
-    private static final Duration RESEND_COOLDOWN =Duration.ofMinutes(1);
+    private static final Duration RESEND_COOLDOWN = Duration.ofMinutes(1);
 
     private final AccountRepository accountRepository;
-    private final AccountProfileRepository  accountProfileRepository;
+    private final AccountProfileRepository accountProfileRepository;
     private final AccountEmailVerificationRepository accountEmailVerificationRepository;
     private final PasswordEncoder passwordEncoder;
     private final VerificationCodeGenerator verificationCodeGenerator;
@@ -39,9 +40,10 @@ public class RegistrationService {
 
 
     @Transactional
-    public PrepareRegistrationResponse prepare(PrepareRegistrationRequest request){
+    public PrepareRegistrationResponse prepare(PrepareRegistrationRequest request) {
         Account account = Account.createPending(request.email());
-        if(accountRepository.existsByEmail(account.getEmail())){
+        accountRepository.deleteExpiredPendingAccountByEmail(account.getEmail(),Instant.now().minus(Account.REGISTRATION_PHASE_TTL));
+        if (accountRepository.existsByEmail(account.getEmail())) {
             throw new ApiException(ErrorCode.EMAIL_ALREADY_REGISTERED);
         }
         AccountProfile profile = AccountProfile.create(
@@ -50,7 +52,7 @@ public class RegistrationService {
                 request.lastName(),
                 request.username()
         );
-        if(profile.getUsername() != null && accountProfileRepository.existsByUsername(profile.getUsername())){
+        if (profile.getUsername() != null && accountProfileRepository.existsByUsername(profile.getUsername())) {
             throw new ApiException(ErrorCode.USERNAME_ALREADY_TAKEN);
         }
         accountRepository.save(account);
@@ -64,7 +66,7 @@ public class RegistrationService {
                 now.plus(RESEND_COOLDOWN)
         );
         accountEmailVerificationRepository.save(verification);
-        verificationCodeSender.sendRegistrationCode(account.getEmail(),verificationCode,verification.getExpiresAt());
+        verificationCodeSender.sendRegistrationCode(account.getEmail(), verificationCode, verification.getExpiresAt());
 
         return new PrepareRegistrationResponse(
                 account.getId(),
@@ -72,13 +74,16 @@ public class RegistrationService {
                 account.getStatus()
         );
     }
+
     @Transactional(noRollbackFor = ApiException.class)
-    public VerifyEmailResponse verifyEmail(UUID accountId, VerifyEmailRequest request){
+    public VerifyEmailResponse verifyEmail(UUID accountId, VerifyEmailRequest request) {
+        Account account = findPendingAccountForUpdate(accountId);
         AccountEmailVerification verification = accountEmailVerificationRepository.findForUpdate(accountId)
-                .orElseThrow(()-> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Email verification was not found"));
+                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Email verification was not found"));
+
         Instant now = Instant.now();
 
-        if(verification.getVerifiedAt() != null){
+        if (verification.getVerifiedAt() != null) {
             throw new ApiException(ErrorCode.CONFLICT, "Email is already verified");
         }
 
@@ -97,9 +102,8 @@ public class RegistrationService {
 
         verification.markVerified(now);
 
-        Account account = verification.getAccount();
         account.markEmailVerified(now);
-        String registrationToken  = registrationTokenService.issue(account.getId());
+        String registrationToken = registrationTokenService.issue(account.getId());
         return new VerifyEmailResponse(
                 account.getId(),
                 account.getEmail(),
@@ -107,27 +111,31 @@ public class RegistrationService {
                 registrationToken
         );
     }
-    @Transactional
-    public void resendEmailVerification(UUID accountId){
-        AccountEmailVerification verification = accountEmailVerificationRepository.findForUpdate(accountId)
-                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Email verification was not found"));
 
-        if(verification.getVerifiedAt() != null || verification.getAccount().getStatus() != AccountStatus.PENDING_REGISTRATION){
+    @Transactional
+    public void resendEmailVerification(UUID accountId) {
+        Account account = findPendingAccountForUpdate(accountId);
+        AccountEmailVerification verification = accountEmailVerificationRepository.findForUpdate(accountId)
+                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Email verification was not found"));
+
+        if (verification.getVerifiedAt() != null) {
             throw new ApiException(ErrorCode.CONFLICT, "Email verification is no longer pending");
         }
 
         Instant now = Instant.now();
-        if(now.isBefore(verification.getResendAvailableAt())){
+        if (now.isBefore(verification.getResendAvailableAt())) {
             throw new ApiException(ErrorCode.VERIFICATION_RESEND_TOO_SOON);
         }
 
         boolean previousCodeExpired = verification.isExpired(now);
-        if(!previousCodeExpired && verification.hasTooManyFailedAttempts()){
+        if (!previousCodeExpired && verification.hasTooManyFailedAttempts()) {
             throw new ApiException(ErrorCode.VERIFICATION_ATTEMPTS_EXCEEDED);
         }
 
         String newCode = verificationCodeGenerator.generate();
-        Instant expiresAt = now.plus(VERIFICATION_CODE_TTL);
+        Instant codeExpiresAt = now.plus(VERIFICATION_CODE_TTL);
+        Instant registrationExpiresAt = account.getCreatedAt().plus(Account.REGISTRATION_PHASE_TTL);
+        Instant expiresAt = codeExpiresAt.isBefore(registrationExpiresAt) ? codeExpiresAt : registrationExpiresAt;
 
         verification.replaceCode(
                 passwordEncoder.encode(newCode),
@@ -141,6 +149,7 @@ public class RegistrationService {
                 expiresAt
         );
     }
+
     @Transactional
     public CompleteRegistrationResponse uploadEncryptionMaterial(String registrationToken, UploadEncryptionMaterialRequest request) {
         UUID accountId = registrationTokenService
@@ -148,16 +157,12 @@ public class RegistrationService {
                 .orElseThrow(() -> new ApiException(ErrorCode.REGISTRATION_TOKEN_INVALID));
 
 
-        Account account = accountRepository.findById(accountId)
-                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Account was not found"));
+        Account account = findPendingAccountForUpdate(accountId);
 
         if (account.getEmailVerifiedAt() == null) {
             throw new ApiException(ErrorCode.CONFLICT, "Email must be verified before uploading encryption material");
         }
 
-        if (account.getStatus() != AccountStatus.PENDING_REGISTRATION) {
-            throw new ApiException(ErrorCode.CONFLICT, "Registration has already been completed");
-        }
 
         if (accountEncryptionMaterialRepository.existsById(accountId)) {
             throw new ApiException(ErrorCode.CONFLICT, "Encryption material already exists for this account");
@@ -186,30 +191,30 @@ public class RegistrationService {
         byte[] cipherCiphertext = Base64ValueDecoder.decodeAtLeast(cipher.ciphertext(), "privateKeyBackup.cipher.ciphertext", 1);
 
         byte[] cipherTag = Base64ValueDecoder.decodeExactly(cipher.tag(), "privateKeyBackup.cipher.tag", 16);
-        byte[] srpVerifier = Base64ValueDecoder.decodeExactly(srpCredentials.verifier(),"srpCredentials.verifier", SrpConfiguration.VERIFIER_BYTES);
+        byte[] srpVerifier = Base64ValueDecoder.decodeExactly(srpCredentials.verifier(), "srpCredentials.verifier", SrpConfiguration.VERIFIER_BYTES);
 
         AccountEncryptionMaterial encryptionMaterial = AccountEncryptionMaterial.create(
-                        account,
-                        request.schemaVersion(),
-                        identity.algorithm(),
-                        identityPublicKey,
-                        backup.version(),
-                        backup.algorithm(),
-                        backupPublicKey,
-                        kdf.algorithm(),
-                        kdfSalt,
-                        kdf.memoryKiB(),
-                        kdf.iterations(),
-                        kdf.parallelism(),
-                        kdf.outputBytes(),
-                        cipher.algorithm(),
-                        cipherNonce,
-                        cipherCiphertext,
-                        cipherTag
-                );
+                account,
+                request.schemaVersion(),
+                identity.algorithm(),
+                identityPublicKey,
+                backup.version(),
+                backup.algorithm(),
+                backupPublicKey,
+                kdf.algorithm(),
+                kdfSalt,
+                kdf.memoryKiB(),
+                kdf.iterations(),
+                kdf.parallelism(),
+                kdf.outputBytes(),
+                cipher.algorithm(),
+                cipherNonce,
+                cipherCiphertext,
+                cipherTag
+        );
 
         accountEncryptionMaterialRepository.save(encryptionMaterial);
-        AccountSrpCredential srpCredential  = AccountSrpCredential.create(
+        AccountSrpCredential srpCredential = AccountSrpCredential.create(
                 account,
                 srpCredentials.protocol(),
                 srpCredentials.groupId(),
@@ -236,12 +241,12 @@ public class RegistrationService {
         );
     }
 
-    private void revokeTokenAfterSuccessfulCommit(String registrationToken){
+    private void revokeTokenAfterSuccessfulCommit(String registrationToken) {
         TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {
                     @Override
-                    public void afterCommit(){
-                        try{
+                    public void afterCommit() {
+                        try {
                             registrationTokenService.revoke(registrationToken);
                         } catch (DataAccessException exception) {
                             log.warn("Could not revoke the completed registration token; it will expire", exception);
@@ -250,14 +255,28 @@ public class RegistrationService {
                 }
         );
     }
-    private void validateSrpConfiguration(UploadEncryptionMaterialRequest.SrpCredentials  srpCredentials){
-        if(!SrpConfiguration.PROTOCOL.equals(srpCredentials.protocol())){
+
+    private Account findPendingAccountForUpdate(UUID accountId) {
+        Account account = accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Account was not found"));
+
+        if (account.getStatus() != AccountStatus.PENDING_REGISTRATION) {
+            throw new ApiException(ErrorCode.CONFLICT, "Registration is no longer pending");
+        }
+        if (account.isPendingRegistrationExpired(Instant.now())) {
+            throw new ApiException(ErrorCode.REGISTRATION_EXPIRED);
+        }
+        return account;
+    }
+
+    private void validateSrpConfiguration(UploadEncryptionMaterialRequest.SrpCredentials srpCredentials) {
+        if (!SrpConfiguration.PROTOCOL.equals(srpCredentials.protocol())) {
             throw new ApiException(ErrorCode.INVALID_REQUEST, "Unsupported SRP group");
         }
         if (!SrpConfiguration.GROUP_ID.equals(srpCredentials.groupId())) {
             throw new ApiException(ErrorCode.INVALID_REQUEST, "Unsupported SRP group");
         }
-        if(!SrpConfiguration.HASH_ALGORITHM.equals(srpCredentials.hashAlgorithm())){
+        if (!SrpConfiguration.HASH_ALGORITHM.equals(srpCredentials.hashAlgorithm())) {
             throw new ApiException(ErrorCode.INVALID_REQUEST, "Unsupported SRP hash algorithm");
         }
     }

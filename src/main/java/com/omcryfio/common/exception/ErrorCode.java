@@ -19,6 +19,7 @@ public enum ErrorCode {
     VERIFICATION_ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "Too many invalid verification attempts"),
     REGISTRATION_TOKEN_INVALID(HttpStatus.UNAUTHORIZED,"Registration token is invalid or Expired"),
     VERIFICATION_RESEND_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS,"Please wait before requesting another verification code"),
+    REGISTRATION_EXPIRED(HttpStatus.GONE,"Registration has expired,Please start again"),
     ;
     private final HttpStatus status;
     private final String defaultMessage;
