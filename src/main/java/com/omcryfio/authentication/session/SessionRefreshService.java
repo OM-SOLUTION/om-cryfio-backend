@@ -14,18 +14,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.omcryfio.account.domain.UsedRefreshToken;
 
-
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class SessionRefreshService {
+    private static final Duration REUSE_GRACE_PERIOD = Duration.ofSeconds(30);
+
     private final AccountSessionRepository accountSessionRepository;
     private final UsedRefreshTokenRepository usedRefreshTokenRepository;
     private final SessionTokenService sessionTokenService;
     private final DeviceRefreshProofRepository deviceRefreshProofRepository;
-    private final DeviceRefreshProofValidator devicePublicKeyValidator;
+    private final DeviceRefreshProofValidator deviceRefreshProofValidator;
 
 
     @Transactional(noRollbackFor = RefreshTokenReuseException.class)
@@ -37,11 +39,11 @@ public class SessionRefreshService {
                 .orElse(null);
 
         boolean reusedToken = session == null;
+        UsedRefreshToken usedRefreshToken = null;
         if(reusedToken){
-            UUID sessionId = usedRefreshTokenRepository.findByTokenHash(refreshTokenHash)
-                    .map(usedToken -> usedToken.getSession().getId())
+            usedRefreshToken = usedRefreshTokenRepository.findByTokenHash(refreshTokenHash)
                     .orElseThrow(this::invalidRefreshToken);
-            session = accountSessionRepository.findByIdForUpdate(sessionId)
+            session = accountSessionRepository.findByIdForUpdate(usedRefreshToken.getSession().getId())
                     .orElseThrow(this::invalidRefreshToken);
         }
 
@@ -50,7 +52,7 @@ public class SessionRefreshService {
         if(!session.isUsable(now) || session.getAccount().getStatus() != AccountStatus.ACTIVE ){
             throw invalidRefreshToken();
         }
-        String proofId = devicePublicKeyValidator.validate(
+        String proofId = deviceRefreshProofValidator.validate(
                 request.deviceRefreshProof(),
                 session.getDevicePublicJwk(),
                 request.refreshToken()
@@ -67,8 +69,13 @@ public class SessionRefreshService {
         }
 
         if(reusedToken){
-            session.revoke(Instant.now());
-            throw new RefreshTokenReuseException();
+            if(!usedRefreshToken.getUsedAt().plus(REUSE_GRACE_PERIOD).isAfter(now)){
+                session.revoke(now);
+                throw  new RefreshTokenReuseException();
+            }
+            SessionTokenService.RefreshToken retryRefreshToken = sessionTokenService.rotateRefreshToken(session.getExpiresAt());
+            session.rotateRefreshToken(retryRefreshToken.hash());
+            return issueTokens(session, retryRefreshToken, now);
         }
 
         SessionTokenService.RefreshToken nextRefreshToken = sessionTokenService.rotateRefreshToken(session.getExpiresAt());
@@ -79,12 +86,18 @@ public class SessionRefreshService {
 
         session.rotateRefreshToken(nextRefreshToken.hash());
 
+        return issueTokens(session, nextRefreshToken, now);
+    }
+    private RefreshTokenResponse issueTokens(AccountSession session,
+                                             SessionTokenService.RefreshToken refreshToken,
+                                             Instant now
+    ){
         String accessToken = sessionTokenService.createAccessToken(
                 session.getAccount().getId(),
                 session.getId(),
                 now
         );
-        return new RefreshTokenResponse(accessToken,nextRefreshToken.value());
+        return new RefreshTokenResponse(accessToken,refreshToken.value());
     }
 
     private ApiException invalidRefreshToken(){
