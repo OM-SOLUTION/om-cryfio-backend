@@ -1,4 +1,4 @@
-package com.omcryfio.account.registration.dto;
+package com.omcryfio.account.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;

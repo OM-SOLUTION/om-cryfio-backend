@@ -1,7 +1,7 @@
 package com.omcryfio.account;
 
-import com.omcryfio.account.registration.dto.*;
-import com.omcryfio.account.registration.application.RegistrationService;
+import com.omcryfio.account.dto.*;
+import com.omcryfio.account.services.RegistrationService;
 import com.omcryfio.common.api.ApiResponse;
 import com.omcryfio.common.exception.ApiException;
 import com.omcryfio.common.exception.ErrorCode;

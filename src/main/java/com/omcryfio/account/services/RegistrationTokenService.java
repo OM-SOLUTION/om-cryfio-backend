@@ -1,4 +1,4 @@
-package com.omcryfio.account.registration.application;
+package com.omcryfio.account.services;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
