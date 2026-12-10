@@ -25,14 +25,19 @@ public class DownloadService {
     private final FileVersionKeyEnvelopeRepository fileVersionKeyEnvelopeRepository;
     private final GarageUploadUrlService garageUploadUrlService;
 
-    @Transactional(readOnly = true)
+    @Transactional
     public PrepareDownloadResponse prepareDownload(UUID accountId,UUID resourceId){
-        Resource file = resourceRepository.findByIdAndOwner_Id(resourceId,accountId)
+        Resource file = resourceRepository.findOwnedForUpdate(resourceId,accountId)
                 .orElseThrow(()->new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"File was not found"));
 
-        if(file.getResourceType() != ResourceType.FILE){
-            throw new ApiException(ErrorCode.INVALID_REQUEST,"The resource is not a file");
+        if (file.isInRecycleBin()) {
+            throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "File was not found");
         }
+
+        if (file.getResourceType() != ResourceType.FILE) {
+            throw new ApiException(ErrorCode.INVALID_REQUEST, "The resource is not a file");
+        }
+
         FileVersion activeVersion = fileVersionRepository.findByResource_IdAndStatus(resourceId, FileVersionStatus.ACTIVE)
                 .orElseThrow(()->new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"File has no active version"));
 

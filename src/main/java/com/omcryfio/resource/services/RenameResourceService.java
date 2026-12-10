@@ -23,11 +23,11 @@ public class RenameResourceService {
 
     @Transactional
     public RenameResourceResponse rename(UUID accountId, UUID resourceId, RenameResourceRequest request){
-        Resource resource = resourceRepository.findByIdAndOwner_Id(resourceId,accountId)
+        Resource resource = resourceRepository.findOwnedForUpdate(resourceId,accountId)
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Resource was not found"));
 
         // A pending file should not be available for normal operations.
-        if(resource.getResourceType() == ResourceType.FILE && fileVersionRepository.findByResource_IdAndStatus(resourceId, FileVersionStatus.ACTIVE).isEmpty()){
+        if(resource.isInRecycleBin() || (resource.getResourceType() == ResourceType.FILE && fileVersionRepository.findByResource_IdAndStatus(resourceId, FileVersionStatus.ACTIVE).isEmpty())){
             throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Resource was not found");
         }
         // NOTE: For now only the owner can rename.

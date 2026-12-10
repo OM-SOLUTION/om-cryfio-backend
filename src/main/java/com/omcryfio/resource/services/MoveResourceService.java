@@ -30,9 +30,10 @@ public class MoveResourceService {
     public MoveResourceResponse move(UUID accountId, UUID resourceId, MoveResourceRequest request){
         Account owner = accountRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
-        Resource resource = resourceRepository.findByIdAndOwner_Id(resourceId,accountId)
+        Resource resource = resourceRepository.findOwnedForUpdate(resourceId,accountId)
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Resource was not found"));
-        if(resource.getResourceType() == ResourceType.FILE && fileVersionRepository.findByResource_IdAndStatus(resourceId, FileVersionStatus.ACTIVE).isEmpty()){
+
+        if(resource.isInRecycleBin() || (resource.getResourceType() == ResourceType.FILE && fileVersionRepository.findByResource_IdAndStatus(resourceId, FileVersionStatus.ACTIVE).isEmpty())){
             throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Resource was not found");
         }
         Resource destination = findDestination(accountId,request.parentFolderId());
@@ -56,6 +57,7 @@ public class MoveResourceService {
             return null;
         Resource destination = resourceRepository.findByIdAndOwner_Id(parentFolderId,accountId)
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Destination folder was not found"));
+
         if(destination.getResourceType() != ResourceType.FOLDER){
             throw new ApiException(ErrorCode.INVALID_REQUEST, "Destination must be a folder");
         }
