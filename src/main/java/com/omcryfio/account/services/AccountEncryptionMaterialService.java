@@ -1,4 +1,4 @@
-package com.omcryfio.account;
+package com.omcryfio.account.services;
 
 import com.omcryfio.account.domain.AccountEncryptionMaterial;
 import com.omcryfio.account.dto.AccountEncryptionMaterialResponse;
