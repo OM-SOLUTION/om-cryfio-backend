@@ -21,6 +21,10 @@ spring:
     validate-on-migrate: true
 
 omcryfio:
+  verification:
+    scheduler-enabled: true
+    dispatch-delay-ms: 2000
+
   auth:
     refresh-proof-uri: ${OMCRYFIO_REFRESH_PROOF_URI}
 

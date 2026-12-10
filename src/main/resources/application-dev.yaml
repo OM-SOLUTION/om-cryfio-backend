@@ -17,13 +17,11 @@ authentication:
   jwt-secret: ${AUTH_JWT_SECRET}
 
 storage:
-  garage:
-    endpoint: ${GARAGE_ENDPOINT}
-    presigner-endpoint: ${GARAGE_PRESIGNER_ENDPOINT:${GARAGE_ENDPOINT}}
-    region: ${GARAGE_REGION:garage}
-    access-key: ${GARAGE_ACCESS_KEY}
-    secret-key: ${GARAGE_SECRET_KEY}
-    bucket: ${GARAGE_BUCKET}
+
+  azure:
+    endpoint: ${AZURE_BLOB_ENDPOINT:https://omcryfiodev.blob.core.windows.net}
+    container: ${AZURE_BLOB_CONTAINER:encrypted-files}
+    queue-endpoint: ${AZURE_QUEUE_ENDPOINT:https://omcryfiodev.queue.core.windows.net}
 
 omcryfio:
   auth:

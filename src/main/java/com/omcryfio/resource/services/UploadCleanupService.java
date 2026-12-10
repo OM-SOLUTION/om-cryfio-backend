@@ -3,20 +3,17 @@ package com.omcryfio.resource.services;
 import com.omcryfio.resource.domain.FileVersion;
 import com.omcryfio.resource.domain.enums.FileVersionStatus;
 import com.omcryfio.resource.repository.FileVersionRepository;
-import com.omcryfio.storage.GarageUploadUrlService;
+import com.omcryfio.storage.AzureBlobStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import software.amazon.awssdk.services.s3.model.NoSuchUploadException;
-import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -27,7 +24,7 @@ public class UploadCleanupService {
     private static final Duration INACTIVITY_GRACE = Duration.ofMinutes(30);
 
     private final FileVersionRepository fileVersionRepository;
-    private final GarageUploadUrlService garageUploadUrlService;
+    private final AzureBlobStorageService azureBlobStorageService;
 
     @Transactional(readOnly = true)
     public List<UUID> findCandidates(int batchSize) {
@@ -41,8 +38,6 @@ public class UploadCleanupService {
                 PageRequest.of(0, batchSize)
         );
     }
-
-
 
     @Transactional
     public boolean markForCleanup(UUID versionId) {
@@ -60,33 +55,6 @@ public class UploadCleanupService {
         if (fileVersion.getUploadUrlExpiresAt().isAfter(cutoff)
                 || fileVersion.getLastClientActivityAt().isAfter(cutoff)) {
             return false;
-        }
-
-
-        String multipartUploadId = fileVersion.getMultipartUploadId();
-
-        if (multipartUploadId != null) {
-            Optional<Instant> latestPartTime;
-
-            try {
-                latestPartTime = garageUploadUrlService.findLatestCompletedPartTime(
-                        fileVersion.getStorageObjectKey(),
-                        multipartUploadId
-                );
-            } catch (S3Exception exception) {
-                if (!isNoSuchUpload(exception)) {
-                    throw exception;
-                }
-
-                // The multipart upload was already completed or aborted.
-                latestPartTime = Optional.empty();
-            }
-
-            if (latestPartTime.isPresent()
-                    && latestPartTime.get().isAfter(cutoff)) {
-                fileVersion.recordClientActivity(latestPartTime.get());
-                return false;
-            }
         }
 
         fileVersion.markForCleanup();
@@ -117,9 +85,11 @@ public class UploadCleanupService {
         FileVersion fileVersion = fileVersionRepository.findForCleanup(versionId)
                 .orElse(null);
 
-        if (fileVersion == null
-                || fileVersion.getStatus() != FileVersionStatus.CLEANUP_PENDING
-                || !fileVersion.isUploadUrlExpiryTracked()) {
+        if (
+            fileVersion == null ||
+            fileVersion.getStatus() != FileVersionStatus.CLEANUP_PENDING ||
+            !fileVersion.isUploadUrlExpiryTracked()
+        ) {
             return false;
         }
 
@@ -129,6 +99,9 @@ public class UploadCleanupService {
             return false;
         }
 
+        if(fileVersion.getUploadUrlExpiresAt().isAfter(Instant.now())){
+            return false;
+        }
 
         fileVersion.recordCleanupAttempt(Instant.now());
         return true;
@@ -146,19 +119,9 @@ public class UploadCleanupService {
         }
 
 
-        String temporaryObjectKey = fileVersion.getStorageObjectKey();
-        String multipartUploadId = fileVersion.getMultipartUploadId();
-
+        String blobName = fileVersion.getStorageObjectKey();
         try {
-            if (multipartUploadId != null) {
-                abortMultipartIfPresent(temporaryObjectKey, multipartUploadId);
-            }
-
-            garageUploadUrlService.deleteObject(temporaryObjectKey);
-
-            // A previous completion attempt may have created this copy.
-            garageUploadUrlService.deleteObject("objects/verified/" + versionId);
-
+            azureBlobStorageService.deleteBlob(blobName);
             return CleanupAttemptResult.STORAGE_CALL_SUCCEEDED;
         } catch (RuntimeException exception) {
             log.warn("Storage cleanup failed for upload {}", versionId, exception);
@@ -177,22 +140,6 @@ public class UploadCleanupService {
 
         fileVersion.markCleaned();
         return true;
-    }
-
-    private void abortMultipartIfPresent(String objectKey, String multipartUploadId) {
-        try {
-            garageUploadUrlService.abortMultipartUpload(objectKey, multipartUploadId);
-        } catch (S3Exception exception) {
-            if (!isNoSuchUpload(exception)) {
-                throw exception;
-            }
-        }
-    }
-
-    private boolean isNoSuchUpload(S3Exception exception) {
-        String errorCode = exception.awsErrorDetails() == null ? null : exception.awsErrorDetails().errorCode();
-
-        return exception instanceof NoSuchUploadException || "NoSuchUpload".equals(errorCode);
     }
 
     private void validateBatchSize(int batchSize) {

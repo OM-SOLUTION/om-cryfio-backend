@@ -91,4 +91,11 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
             """)
     List<String> findStorageObjectKeysByResourceId(@Param("resourceId") UUID resourceId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+                SELECT fileVersion FROM FileVersion fileVersion
+                WHERE fileVersion.id = :versionId
+            """)
+    Optional<FileVersion> findForVerificationResult(@Param("versionId") UUID versionId);
 }
+
