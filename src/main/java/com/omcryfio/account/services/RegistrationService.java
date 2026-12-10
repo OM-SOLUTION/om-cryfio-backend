@@ -1,8 +1,8 @@
-package com.omcryfio.account.registration.application;
+package com.omcryfio.account.services;
 
 import com.omcryfio.account.domain.*;
 import com.omcryfio.account.domain.enums.AccountStatus;
-import com.omcryfio.account.registration.dto.*;
+import com.omcryfio.account.dto.*;
 import com.omcryfio.account.repository.*;
 import com.omcryfio.authentication.srp.SrpConfiguration;
 import com.omcryfio.common.exception.ApiException;

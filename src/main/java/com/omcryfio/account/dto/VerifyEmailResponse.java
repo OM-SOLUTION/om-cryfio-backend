@@ -1,4 +1,4 @@
-package com.omcryfio.account.registration.dto;
+package com.omcryfio.account.dto;
 
 import com.omcryfio.account.domain.enums.AccountStatus;
 
