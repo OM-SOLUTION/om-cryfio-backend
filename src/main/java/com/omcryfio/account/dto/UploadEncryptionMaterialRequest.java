@@ -1,4 +1,4 @@
-package com.omcryfio.account.registration.dto;
+package com.omcryfio.account.dto;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -28,6 +28,7 @@ public record UploadEncryptionMaterialRequest(
             String algorithm,
 
             @NotBlank(message = "encryptionIdentity.publicKey is required")
+            @Size(max = 44, message = "encryptionIdentity.publicKey is too long")
             String publicKey
     ){}
     public record PrivateKeyBackup(
@@ -40,6 +41,7 @@ public record UploadEncryptionMaterialRequest(
             String algorithm,
 
             @NotBlank(message = "privateKeyBackup.publicKey is required")
+            @Size(max = 44, message = "privateKeyBackup.publicKey is too long")
             String publicKey,
 
             @NotNull(message = "privateKeyBackup.kdf is required")
@@ -79,17 +81,18 @@ public record UploadEncryptionMaterialRequest(
     public record Cipher(
 
             @NotBlank(message = "cipher.algorithm is required")
-            @Pattern(regexp = "^AES-256-GCM$", message = "cipher.algorithm must be AES-256-GCM"
-            )
+            @Pattern(regexp = "^AES-256-GCM$", message = "cipher.algorithm must be AES-256-GCM")
             String algorithm,
 
             @NotBlank(message = "cipher.nonce is required")
+            @Size(max = 16, message = "cipher.nonce is too long")
             String nonce,
 
             @NotBlank(message = "cipher.ciphertext is required")
             String ciphertext,
 
             @NotBlank(message = "cipher.tag is required")
+            @Size(max = 24, message = "cipher.tag is too long")
             String tag
     ) {
     }
@@ -108,6 +111,7 @@ public record UploadEncryptionMaterialRequest(
             String hashAlgorithm,
 
             @NotBlank(message = "srpCredentials.verifier is required")
+            @Size(max = 512, message = "srpCredentials.verifier is too long")
             String verifier
     ) {}
 }

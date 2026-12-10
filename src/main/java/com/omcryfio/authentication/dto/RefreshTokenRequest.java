@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record RefreshTokenRequest(
+        @Size(max = 64, message = "Refresh token cannot exceed 64 characters")
         @NotBlank(message = "Refresh token is required")
         String refreshToken,
 
