@@ -2,7 +2,7 @@ package com.omcryfio.resource.services;
 
 import com.azure.storage.blob.models.BlobStorageException;
 import com.omcryfio.account.domain.Account;
-import com.omcryfio.account.registration.application.Base64ValueDecoder;
+import com.omcryfio.account.services.Base64ValueDecoder;
 import com.omcryfio.account.repository.AccountRepository;
 import com.omcryfio.common.exception.ApiException;
 import com.omcryfio.common.exception.ErrorCode;

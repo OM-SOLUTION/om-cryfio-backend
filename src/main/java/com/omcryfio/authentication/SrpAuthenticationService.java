@@ -11,6 +11,7 @@ import com.omcryfio.authentication.dto.SrpLoginFinishRequest;
 import com.omcryfio.authentication.dto.SrpLoginFinishResponse;
 import com.omcryfio.authentication.dto.SrpLoginStartRequest;
 import com.omcryfio.authentication.dto.SrpLoginStartResponse;
+import com.omcryfio.authentication.session.DevicePublicKeyValidator;
 import com.omcryfio.authentication.session.SessionTokenService;
 import com.omcryfio.authentication.srp.FakeSaltService;
 import com.omcryfio.authentication.srp.SrpConfiguration;
@@ -51,6 +52,8 @@ public class SrpAuthenticationService {
     private final SrpLoginChallengeService srpLoginChallengeService;
     private final AccountSessionRepository accountSessionRepository;
     private final SessionTokenService sessionTokenService;
+    private final DevicePublicKeyValidator devicePublicKeyValidator;
+    private final DeviceLoginProofValidator deviceLoginProofValidator;
 
     public SrpLoginStartResponse start(SrpLoginStartRequest request) {
         String normalizedEmail = normalizeEmail(request.email());
@@ -153,6 +156,14 @@ public class SrpAuthenticationService {
         if (!MessageDigest.isEqual(toProofBytes(expectedClientProof), submittedClientProof)) {
             throw invalidCredentials();
         }
+        String validatedDeviceKey = devicePublicKeyValidator.validate((request.devicePublicJwk()));
+
+        deviceLoginProofValidator.validate(
+                request.deviceLoginProof(),
+                validatedDeviceKey,
+                request.challengeId(),
+                request.clientProof()
+        );
 
         BigInteger serverProof = SRP6Util.calculateM2(
                 SrpConfiguration.newDigest(),
@@ -171,7 +182,8 @@ public class SrpAuthenticationService {
                 account,
                 refreshToken.hash(),
                 request.deviceName(),
-                refreshToken.expiresAt()
+                refreshToken.expiresAt(),
+                validatedDeviceKey
         );
 
         accountSessionRepository.save(session);

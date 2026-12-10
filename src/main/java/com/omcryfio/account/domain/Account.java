@@ -6,6 +6,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
@@ -16,7 +17,8 @@ import java.util.UUID;
 @Table(name = "accounts")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Account {
-    public static final long DEFAULT_QUOTA_BYTES =  5L*1024L*1024L*1024L;
+    public static final long DEFAULT_QUOTA_BYTES = 5L * 1024L * 1024L * 1024L;
+    public static final Duration REGISTRATION_PHASE_TTL = Duration.ofMinutes(30);
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false, updatable = false)
@@ -84,20 +86,29 @@ public class Account {
     }
 
     public void markEmailVerified(Instant verifiedAt) {
-        if(this.emailVerifiedAt != null) {
+        if (this.emailVerifiedAt != null) {
             throw new IllegalArgumentException("Email already verified");
         }
-        this.emailVerifiedAt = Objects.requireNonNull(verifiedAt,"Verification time required");
+        this.emailVerifiedAt = Objects.requireNonNull(verifiedAt, "Verification time required");
     }
-    public void activate(Instant activatedAt){
-        if(this.emailVerifiedAt == null) {
+
+    public void activate(Instant activatedAt) {
+        if (this.emailVerifiedAt == null) {
             throw new IllegalArgumentException("Email must be verified before account activation");
         }
-        if(this.status != AccountStatus.PENDING_REGISTRATION){
+        if (this.status != AccountStatus.PENDING_REGISTRATION) {
             throw new IllegalStateException("Only a pending registration can be activated");
         }
         this.status = AccountStatus.ACTIVE;
-        this.activatedAt = Objects.requireNonNull(activatedAt,"Activation time required");
+        this.activatedAt = Objects.requireNonNull(activatedAt, "Activation time required");
+    }
+    public boolean isPendingRegistrationExpired(Instant now){
+        Objects.requireNonNull(now,"Current time is required");
+        if(status != AccountStatus.PENDING_REGISTRATION){
+            return false;
+        }
+        Instant phaseStartedAt = emailVerifiedAt != null ? emailVerifiedAt : Objects.requireNonNull(createdAt, "Account must be persisted first");
+        return !now.isBefore(phaseStartedAt.plus(REGISTRATION_PHASE_TTL));
     }
     @PrePersist
     private void onCreate() {
@@ -110,8 +121,6 @@ public class Account {
     private void onUpdate() {
         this.updatedAt = Instant.now();
     }
-
-
 
 
 }
