@@ -17,6 +17,10 @@ spring:
     validate-on-migrate: true
 
 omcryfio:
+  verification:
+    scheduler-enabled: true
+    dispatch-delay-ms: 2000
+
   upload-cleanup:
     scheduler-enabled: true
 

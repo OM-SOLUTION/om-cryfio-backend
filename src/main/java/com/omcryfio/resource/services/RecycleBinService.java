@@ -89,7 +89,14 @@ public class RecycleBinService {
             // A previous request or the automatic process already started the purge.
             return;
         }
-        boolean uploadCleanupInProgress = fileVersionRepository.existsByResource_IdAndStatusIn(resourceId, List.of(FileVersionStatus.PENDING_UPLOAD,FileVersionStatus.CLEANUP_PENDING));
+        boolean uploadCleanupInProgress = fileVersionRepository.existsByResource_IdAndStatusIn(
+                resourceId,
+                List.of(
+                        FileVersionStatus.PENDING_UPLOAD,
+                        FileVersionStatus.VERIFYING,
+                        FileVersionStatus.CLEANUP_PENDING
+                )
+        );
 
         if(uploadCleanupInProgress){
             throw new ApiException(ErrorCode.CONFLICT,"The file cannot be permanently deleted while upload cleanup is in progress");
