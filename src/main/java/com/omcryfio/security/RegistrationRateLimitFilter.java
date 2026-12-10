@@ -24,7 +24,7 @@ public class RegistrationRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
+        String path = request.getServletPath();
         boolean registrationPath = path.equals("/api/v1/registrations") || path.startsWith("/api/v1/registrations/");
         return !"POST".equalsIgnoreCase(request.getMethod()) || !registrationPath;
     }
