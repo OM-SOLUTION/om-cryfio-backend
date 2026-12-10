@@ -2,9 +2,7 @@ package com.omcryfio.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.omcryfio.authentication.session.JwtSessionAuthenticationFilter;
-import com.omcryfio.security.AuthenticationRateLimitFilter;
-import com.omcryfio.security.RegistrationRateLimitFilter;
-
+import com.omcryfio.security.RateLimitFilter;
 import com.omcryfio.security.RequestRateLimiter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -68,8 +66,7 @@ public class SecurityConfig {
 
                 )
                 .addFilterBefore(jwtSessionAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(new RegistrationRateLimitFilter(requestRateLimiter,objectMapper), JwtSessionAuthenticationFilter.class)
-                .addFilterBefore(new AuthenticationRateLimitFilter(requestRateLimiter, objectMapper), JwtSessionAuthenticationFilter.class)
+                .addFilterBefore(new RateLimitFilter(requestRateLimiter, objectMapper), JwtSessionAuthenticationFilter.class)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable);
 
