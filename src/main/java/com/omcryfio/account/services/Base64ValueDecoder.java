@@ -1,4 +1,4 @@
-package com.omcryfio.account.registration.application;
+package com.omcryfio.account.services;
 
 import com.omcryfio.common.exception.ApiException;
 import com.omcryfio.common.exception.ErrorCode;
