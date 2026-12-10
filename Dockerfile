@@ -15,7 +15,7 @@ FROM eclipse-temurin:21-jre AS runtime
 
 WORKDIR /app
 
-COPY --from=build /workspace/target/cryfio-backend-0.0.1-SNAPSHOT.jar app.jar
+COPY --from=build /workspace/target/omcryfio-backend-0.0.1-SNAPSHOT.jar app.jar
 
 EXPOSE 8080
 
