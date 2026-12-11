@@ -24,6 +24,7 @@ public class SrpLoginChallengeService {
     private final ObjectMapper objectMapper ;
     public String create(
             UUID accountId,
+            String normalizedEmail,
             byte[] clientPublicValue,
             byte[] serverPrivateValue,
             byte[] serverPublicValue
@@ -34,6 +35,7 @@ public class SrpLoginChallengeService {
         String challengeId = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
         Challenge challenge = new Challenge(
                 accountId,
+                normalizedEmail,
                 encode(clientPublicValue),
                 encode(serverPrivateValue),
                 encode(serverPublicValue)
@@ -83,6 +85,7 @@ public class SrpLoginChallengeService {
     }
     public record  Challenge(
             UUID accountId,
+            String normalizedEmail,
             String clientPublicValue,
             String serverPrivateValue,
             String serverPublicValue
