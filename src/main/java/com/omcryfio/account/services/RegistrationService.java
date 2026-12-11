@@ -66,7 +66,11 @@ public class RegistrationService {
                 now.plus(RESEND_COOLDOWN)
         );
         accountEmailVerificationRepository.save(verification);
-        verificationCodeSender.sendRegistrationCode(account.getEmail(), verificationCode, verification.getExpiresAt());
+        sendRegistrationCodeAfterCommit(
+                account.getEmail(),
+                verificationCode,
+                verification.getExpiresAt()
+        );
 
         return new PrepareRegistrationResponse(
                 account.getId(),
@@ -143,7 +147,7 @@ public class RegistrationService {
                 now.plus(RESEND_COOLDOWN),
                 previousCodeExpired
         );
-        verificationCodeSender.sendRegistrationCode(
+        sendRegistrationCodeAfterCommit(
                 verification.getAccount().getEmail(),
                 newCode,
                 expiresAt
@@ -240,7 +244,14 @@ public class RegistrationService {
                 activatedAt
         );
     }
-
+    private void sendRegistrationCodeAfterCommit(String email,String code,Instant expiresAt){
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit(){
+                verificationCodeSender.sendRegistrationCode(email,code,expiresAt);
+            }
+        });
+    }
     private void revokeTokenAfterSuccessfulCommit(String registrationToken) {
         TransactionSynchronizationManager.registerSynchronization(
                 new TransactionSynchronization() {
