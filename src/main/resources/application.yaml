@@ -34,3 +34,7 @@ omcryfio:
   recycle-bin-purge:
     scheduler-enabled: true
 
+  mail:
+    resend-enabled: ${RESEND_ENABLED:false}
+    resend-api-key: ${RESEND_API_KEY:}
+    from: ${MAIL_FROM:OM-Cryfio <verification-noreply@omcryfio.online>}
