@@ -1,6 +1,5 @@
 package com.omcryfio.resource.services;
 
-import com.omcryfio.resource.RecycleBinController;
 import com.omcryfio.storage.GarageUploadUrlService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

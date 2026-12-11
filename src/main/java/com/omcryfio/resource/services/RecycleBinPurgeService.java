@@ -33,7 +33,7 @@ public class RecycleBinPurgeService {
             throw new IllegalArgumentException("Batch size must be between 1 and 1000");
         }
         Instant cutoff = Instant.now().minus(Resource.RECYCLE_BIN_RETENTION);
-        return resourceRepository.findPurgeCondidates(
+        return resourceRepository.findPurgeCandidates(
                 cutoff,
                 BLOCKED_STATUSES,
                 PageRequest.of(0, batchSize)

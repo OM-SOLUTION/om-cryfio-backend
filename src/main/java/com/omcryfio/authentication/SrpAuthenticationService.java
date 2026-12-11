@@ -18,6 +18,7 @@ import com.omcryfio.authentication.srp.SrpConfiguration;
 import com.omcryfio.authentication.srp.SrpLoginChallengeService;
 import com.omcryfio.common.exception.ApiException;
 import com.omcryfio.common.exception.ErrorCode;
+import com.omcryfio.security.LoginAttemptLimiter;
 import lombok.RequiredArgsConstructor;
 import org.bouncycastle.crypto.CryptoException;
 import org.bouncycastle.crypto.agreement.srp.SRP6Util;
@@ -54,10 +55,13 @@ public class SrpAuthenticationService {
     private final SessionTokenService sessionTokenService;
     private final DevicePublicKeyValidator devicePublicKeyValidator;
     private final DeviceLoginProofValidator deviceLoginProofValidator;
+    private final LoginAttemptLimiter loginAttemptLimiter;
 
     public SrpLoginStartResponse start(SrpLoginStartRequest request) {
-        String normalizedEmail = normalizeEmail(request.email());
-
+        String normalizedEmail = normalizedEmail(request.email());
+        if(loginAttemptLimiter.isBlocked(normalizedEmail)){
+            throw loginAttemptsExceeded();
+        }
         byte[] clientPublicValueBytes = decodePublicValue(request.clientPublicValue());
 
         BigInteger clientPublicValue = validateClientPublicValue(clientPublicValueBytes);
@@ -87,6 +91,7 @@ public class SrpAuthenticationService {
 
         String challengeId = srpLoginChallengeService.create(
                 loginMaterial.accountId(),
+                normalizedEmail,
                 toFixedLengthBytes(clientPublicValue),
                 toFixedLengthBytes(serverPrivateValue),
                 toFixedLengthBytes(serverPublicValue)
@@ -106,7 +111,25 @@ public class SrpAuthenticationService {
     public SrpLoginFinishResponse finish(SrpLoginFinishRequest request) {
         SrpLoginChallengeService.Challenge challenge = srpLoginChallengeService.consume(request.challengeId())
                         .orElseThrow(this::invalidCredentials);
-
+        if(loginAttemptLimiter.isBlocked(challenge.normalizedEmail())){
+            throw loginAttemptsExceeded();
+        }
+        final SrpLoginFinishResponse response;
+        try{
+            response = completeLogin(challenge,request);
+        } catch (ApiException exception) {
+            if(exception.getErrorCode() == ErrorCode.UNAUTHORIZED){
+                loginAttemptLimiter.recordFailure(challenge.normalizedEmail());
+            }
+            throw exception;
+        }
+        loginAttemptLimiter.reset(challenge.normalizedEmail());
+        return response;
+    }
+    private SrpLoginFinishResponse completeLogin(
+            SrpLoginChallengeService.Challenge challenge,
+            SrpLoginFinishRequest request
+    ){
         if (challenge.accountId() == null) {
             throw invalidCredentials();
         }
@@ -273,7 +296,7 @@ public class SrpAuthenticationService {
                 .encodeToString(value);
     }
 
-    private static String normalizeEmail(String email) {
+    private static String normalizedEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
     private byte[] decodeBase64Url(String value, String fieldName, int expectedBytes){
@@ -293,6 +316,9 @@ public class SrpAuthenticationService {
 
     private ApiException invalidCredentials(){
         return new ApiException(ErrorCode.UNAUTHORIZED,"Invalid email or password");
+    }
+    private ApiException loginAttemptsExceeded(){
+        return new ApiException(ErrorCode.LOGIN_ATTEMPTS_EXCEEDED,"Too many failed login attempts. Please try again later");
     }
 
     private record LoginMaterial(

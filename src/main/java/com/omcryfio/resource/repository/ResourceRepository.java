@@ -101,7 +101,7 @@ public interface ResourceRepository extends JpaRepository<Resource, UUID> {
                     )
                 ORDER BY resource.deletedAt ASC, resource.id ASC 
             """)
-    List<UUID> findPurgeCondidates(
+    List<UUID> findPurgeCandidates(
             @Param("cutoff") Instant cutoff,
             @Param("blockedStatuses") Collection<FileVersionStatus> blockedStatuses,
             Pageable pageable
