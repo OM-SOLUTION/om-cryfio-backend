@@ -4,25 +4,21 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
 @Getter
 @Setter
 @Component
+@Profile("dev")
 @Validated
-@ConfigurationProperties(prefix = "storage.garage")
-public class GarageStorageProperties {
+@ConfigurationProperties(prefix = "storage.azure")
+public class AzureStorageProperties {
     @NotBlank
     private String endpoint;
     @NotBlank
-    private String presignerEndpoint;
+    private String container;
     @NotBlank
-    private String region;
-    @NotBlank
-    private String accessKey;
-    @NotBlank
-    private String secretKey;
-    @NotBlank
-    private String bucket;
+    private String queueEndpoint;
 }

@@ -1,7 +1,7 @@
 package com.omcryfio.resource.services;
 
-import com.omcryfio.resource.RecycleBinController;
-import com.omcryfio.storage.GarageUploadUrlService;
+
+import com.omcryfio.storage.AzureBlobStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,7 +17,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class RecycleBinStoragePurgeService {
     private final RecycleBinPurgeService recycleBinPurgeService;
-    private final GarageUploadUrlService garageUploadUrlService;
+    private final AzureBlobStorageService azureBlobStorageService;
 
     @Transactional(propagation = Propagation.NEVER)
     public PurgeStorageResult deleteStoredObjects(UUID resourceId) {
@@ -28,12 +28,12 @@ public class RecycleBinStoragePurgeService {
         }
         try {
             for (String storageKey : storageKeys.get()) {
-                garageUploadUrlService.deleteObject(storageKey);
+                azureBlobStorageService.deleteBlob(storageKey);
             }
             return PurgeStorageResult.STORAGE_CALLS_SUCCEEDED;
         } catch (RuntimeException exception) {
             log.warn(
-                    "Storage deletion failed for resource {}",
+                    "Azure storage deletion failed for resource {}",
                     resourceId,
                     exception
             );
