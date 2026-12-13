@@ -37,10 +37,11 @@ public class RegistrationService {
     private final RegistrationTokenService registrationTokenService;
     private final AccountEncryptionMaterialRepository accountEncryptionMaterialRepository;
     private final AccountSrpCredentialRepository accountSrpCredentialRepository;
-
+    private final RegistrationInviteValidator registrationInviteValidator;
 
     @Transactional
     public PrepareRegistrationResponse prepare(PrepareRegistrationRequest request) {
+        registrationInviteValidator.validate(request.inviteCode());
         Account account = Account.createPending(request.email());
         accountRepository.deleteExpiredPendingAccountByEmail(account.getEmail(),Instant.now().minus(Account.REGISTRATION_PHASE_TTL));
         if (accountRepository.existsByEmail(account.getEmail())) {

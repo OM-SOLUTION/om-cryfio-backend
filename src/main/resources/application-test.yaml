@@ -22,3 +22,7 @@ storage:
     access-key: ${TEST_GARAGE_ACCESS_KEY}
     secret-key: ${TEST_GARAGE_SECRET_KEY}
     bucket: cryfio-test
+
+omcryfio:
+  registration:
+    invite-only: false
