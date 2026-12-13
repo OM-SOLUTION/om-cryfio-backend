@@ -37,7 +37,7 @@ public class RegistrationService {
     private final RegistrationTokenService registrationTokenService;
     private final AccountEncryptionMaterialRepository accountEncryptionMaterialRepository;
     private final AccountSrpCredentialRepository accountSrpCredentialRepository;
-
+    private final RegistrationInviteValidator registrationInviteValidator;
 
     @Transactional
     public PrepareRegistrationResponse prepare(PrepareRegistrationRequest request) {

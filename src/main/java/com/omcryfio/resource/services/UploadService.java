@@ -222,11 +222,14 @@ public class UploadService {
     private void checkQuota(Account owner, long incomingEncryptedBytes) {
         long reservedOrUsedBytes = fileVersionRepository.sumEncryptedBytesByOwnerAndStatusIn(
                 owner.getId(),
-                List.of(FileVersionStatus.PENDING_UPLOAD, FileVersionStatus.VERIFYING, FileVersionStatus.CLEANUP_PENDING, FileVersionStatus.ACTIVE)
+                FileVersionStatus.COUNTED_IN_QUOT
         );
 
-        if (reservedOrUsedBytes > owner.getQuotaBytes() || incomingEncryptedBytes > owner.getQuotaBytes() - reservedOrUsedBytes) {
-            throw new ApiException(ErrorCode.CONFLICT, "Storage quota would be exceeded");
+        if (
+                reservedOrUsedBytes > owner.getQuotaBytes() ||
+                incomingEncryptedBytes > owner.getQuotaBytes() - reservedOrUsedBytes
+        ) {
+            throw new ApiException(ErrorCode.QUOTA_EXCEEDED);
         }
     }
 
