@@ -48,7 +48,7 @@ public class ResendEmailClient {
                 List.of(message.to()),
                 message.subject(),
                 message.html(),
-                message.tex()
+                message.text()
         );
         try {
             restClient.post()

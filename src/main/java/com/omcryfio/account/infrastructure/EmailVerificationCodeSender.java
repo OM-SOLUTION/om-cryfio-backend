@@ -8,6 +8,7 @@ import com.omcryfio.mail.ResendEmailClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -23,6 +24,7 @@ public class EmailVerificationCodeSender implements VerificationCodeSender {
     private final ResendEmailClient resendEmailClient;
     private final EmailTemplateRenderer emailTemplateRenderer;
 
+    @Async
     @Override
     public void sendRegistrationCode(String email, String code, Instant expiresAt) {
         long secondsLeft = Math.max(0, Duration.between(Instant.now(), expiresAt).toSeconds());
