@@ -36,3 +36,7 @@ build/
 .env
 .env.*
 !.env.example
+
+# Local test and deploy artifacts
+verifier.zip
+payload.json

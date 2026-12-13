@@ -21,6 +21,7 @@ import java.util.UUID;
 public class RecycleBinPurgeService {
     private static final List<FileVersionStatus> BLOCKED_STATUSES = List.of(
             FileVersionStatus.PENDING_UPLOAD,
+            FileVersionStatus.VERIFYING,
             FileVersionStatus.CLEANUP_PENDING
     );
 

@@ -7,14 +7,9 @@ import java.util.UUID;
 public record InitializeUploadResponse(
         UUID resourceId,
         UUID versionId,
-        boolean multipart,
-        long partSizeBytes,
+        String uploadUrl,
         Instant uploadUrlExpiresAt,
-        List<UploadPartResponse> uploadParts
-) {
-    public record UploadPartResponse(
-            int partNumber,
-            long expectedSizeBytes,
-            String uploadUrl
-    ) {}
-}
+        long blockSizeBytes,
+        int blockCount,
+        String storageServiceVersion
+) {}
