@@ -9,10 +9,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class RegistrationRateLimiter {
-    private static final long MAX_REQUESTS = 10;
-    private static final long WINDOW_SECONDS = 60;
-
+public class RequestRateLimiter {
     private static final DefaultRedisScript<Long> INCREMENT_SCRIPT = new DefaultRedisScript<>("""
                     local count = redis.call('INCR', KEYS[1])
                     if count == 1 then
@@ -21,16 +18,17 @@ public class RegistrationRateLimiter {
                     return count
                     """, Long.class);
     private final StringRedisTemplate redisTemplate;
-    public boolean allow(String remoteAddress){
-        String key = "rate-limit:registration:ip:" + remoteAddress;
+
+    public boolean allow(String category, String remoteAddress, long maxRequests, long windowSeconds){
+        String key = "rate-limit:" + category + ":ip:" + remoteAddress;
         Long count = redisTemplate.execute(
                 INCREMENT_SCRIPT,
                 List.of(key),
-                Long.toString(WINDOW_SECONDS)
+                Long.toString(windowSeconds)
         );
         if(count == null){
             throw new IllegalStateException("Rate limiter returned no result");
         }
-        return count <= MAX_REQUESTS;
+        return count <= maxRequests;
     }
 }
