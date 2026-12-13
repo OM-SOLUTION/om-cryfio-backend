@@ -7,6 +7,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 
 @Slf4j
@@ -17,43 +18,61 @@ public class MaintenanceService {
     public static final String DEFAULT_MESSAGE = "The application is under maintenance. Please try again later.";
     private static final String RECENTLY_ACTIVE_KEY = "omcryfio:maintenance:recently-active";
     private static final Duration UPLOAD_RESUME_GRACE = Duration.ofMinutes(30);
+    private static final Duration MARK_INTERVAL = Duration.ofMinutes(1);
+
     private final StringRedisTemplate redisTemplate;
+    private final Instant startedAt = Instant.now();
+    private volatile Instant lastMarkedAt = Instant.EPOCH;
 
     /**
      * Returns the maintenance message when maintenance is on, or empty when it is off.
-     * Fails open: if Redis cannot be read, the service is treated as available.
+     * Fails open: if Redis cannot be read, requests are treated as allowed.
      */
-    public Optional<String> currentMessage(){
-        try{
+    public Optional<String> currentMessage() {
+        try {
             String value = redisTemplate.opsForValue().get(MAINTENANCE_KEY);
-            if(value == null){
+            if (value == null) {
                 return Optional.empty();
             }
+            markRecentlyActive();
             return Optional.of(value.isBlank() ? DEFAULT_MESSAGE : value);
         } catch (DataAccessException exception) {
             log.warn("Could not read maintenance state; treating the service as available");
             return Optional.empty();
         }
     }
-    public boolean isActive(){
+
+    public boolean isActive() {
         return currentMessage().isPresent();
     }
+
     /**
-     * True during maintenance and for 30 minutes after it ends, so clients can resume
-     * pending uploads before they are cleaned up.
+     * Upload cleanup must wait while maintenance is on, for 30 minutes after it was last seen,
+     * and for 30 minutes after this server started, because clients could not send heartbeats
+     * while the backend was down. Fails closed: if Redis cannot be read, cleanup waits.
      */
-    public boolean isActiveOrRecentlyEnded(){
-        try{
-            if(isActive()){
-                redisTemplate.opsForValue().set(RECENTLY_ACTIVE_KEY,"1",UPLOAD_RESUME_GRACE);
+    public boolean shouldPauseUploadCleanup() {
+        if (Instant.now().isBefore(startedAt.plus(UPLOAD_RESUME_GRACE))) {
+            return true;
+        }
+        try {
+            if (redisTemplate.opsForValue().get(MAINTENANCE_KEY) != null) {
+                redisTemplate.opsForValue().set(RECENTLY_ACTIVE_KEY, "1", UPLOAD_RESUME_GRACE);
                 return true;
             }
             return Boolean.TRUE.equals(redisTemplate.hasKey(RECENTLY_ACTIVE_KEY));
-        }catch (DataAccessException exception){
-            log.warn("Could not read maintenance state for scheduled work");
-            return false;
+        } catch (DataAccessException exception) {
+            log.warn("Could not read maintenance state; pausing upload cleanup");
+            return true;
         }
     }
 
-
+    private void markRecentlyActive() {
+        Instant now = Instant.now();
+        if (now.isBefore(lastMarkedAt.plus(MARK_INTERVAL))) {
+            return;
+        }
+        lastMarkedAt = now;
+        redisTemplate.opsForValue().set(RECENTLY_ACTIVE_KEY, "1", UPLOAD_RESUME_GRACE);
+    }
 }

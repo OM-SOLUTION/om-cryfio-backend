@@ -22,8 +22,8 @@ public class UploadCleanupScheduler {
     )
     public void runCleanup() {
         try {
-            if (maintenanceService.isActiveOrRecentlyEnded()) {
-                log.info("Upload cleanup skipped: maintenance is on or ended less than 30 minutes ago");
+            if (maintenanceService.shouldPauseUploadCleanup()) {
+                log.info("Upload cleanup paused: maintenance is on, ended less than 30 minutes ago, or the server started less than 30 minutes ago");
                 return;
             }
             UploadCleanupBatchService.CleanupBatchResult result = uploadCleanupBatchService.runOnce(100);
