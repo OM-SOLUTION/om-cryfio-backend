@@ -1,5 +1,6 @@
 package com.omcryfio.resource;
 
+import com.omcryfio.maintenance.MaintenanceService;
 import com.omcryfio.resource.services.UploadCleanupBatchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -10,15 +11,21 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "omcryfio.upload-cleanup.scheduler-enabled",havingValue = "true")
+@ConditionalOnProperty(name = "omcryfio.upload-cleanup.scheduler-enabled", havingValue = "true")
 public class UploadCleanupScheduler {
     private final UploadCleanupBatchService uploadCleanupBatchService;
+    private final MaintenanceService maintenanceService;
+
     @Scheduled(
             initialDelayString = "${omcryfio.upload-cleanup.initial-delay-ms:300000}",
             fixedDelayString = "${omcryfio.upload-cleanup.fixed-delay-ms:300000}"
     )
-    public void runCleanup(){
-        try{
+    public void runCleanup() {
+        try {
+            if (maintenanceService.isActiveOrRecentlyEnded()) {
+                log.info("Upload cleanup skipped: maintenance is on or ended less than 30 minutes ago");
+                return;
+            }
             UploadCleanupBatchService.CleanupBatchResult result = uploadCleanupBatchService.runOnce(100);
             log.info(
                     "Upload cleanup finished: marked={}, attempted={}, storageCallsSucceeded={}, retryRequired={}, errors={}",

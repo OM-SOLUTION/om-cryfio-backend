@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Set;
 
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 @RequiredArgsConstructor
 public class PublicRequestSizeFilter extends OncePerRequestFilter {
     private static final int AUTH_MAX_BODY_BYTES = 16 * 1024;

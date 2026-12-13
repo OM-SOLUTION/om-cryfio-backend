@@ -2,14 +2,19 @@ package com.omcryfio.resource.services;
 
 import com.azure.storage.blob.models.BlobStorageException;
 import com.omcryfio.account.domain.Account;
-import com.omcryfio.account.services.Base64ValueDecoder;
 import com.omcryfio.account.repository.AccountRepository;
+import com.omcryfio.account.services.Base64ValueDecoder;
 import com.omcryfio.common.exception.ApiException;
 import com.omcryfio.common.exception.ErrorCode;
-import com.omcryfio.resource.domain.*;
+import com.omcryfio.resource.domain.FileVersion;
+import com.omcryfio.resource.domain.FileVersionKeyEnvelope;
+import com.omcryfio.resource.domain.Resource;
 import com.omcryfio.resource.domain.enums.FileVersionStatus;
 import com.omcryfio.resource.domain.enums.ResourceType;
-import com.omcryfio.resource.dto.*;
+import com.omcryfio.resource.dto.CompleteUploadResponse;
+import com.omcryfio.resource.dto.InitializeUploadRequest;
+import com.omcryfio.resource.dto.InitializeUploadResponse;
+import com.omcryfio.resource.dto.UploadHeartbeatResponse;
 import com.omcryfio.resource.repository.FileVersionKeyEnvelopeRepository;
 import com.omcryfio.resource.repository.FileVersionRepository;
 import com.omcryfio.resource.repository.ResourceRepository;
@@ -23,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
-import java.util.*;
+import java.util.Objects;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -227,7 +233,7 @@ public class UploadService {
 
         if (
                 reservedOrUsedBytes > owner.getQuotaBytes() ||
-                incomingEncryptedBytes > owner.getQuotaBytes() - reservedOrUsedBytes
+                        incomingEncryptedBytes > owner.getQuotaBytes() - reservedOrUsedBytes
         ) {
             throw new ApiException(ErrorCode.QUOTA_EXCEEDED);
         }
