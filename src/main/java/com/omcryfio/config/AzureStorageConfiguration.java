@@ -7,10 +7,10 @@ import com.azure.storage.blob.BlobServiceClientBuilder;
 import com.azure.storage.blob.BlobServiceVersion;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Configuration
-@Profile("dev")
+@ConditionalOnProperty(prefix = "omcryfio.azure", name = "enabled", havingValue = "true")
 public class AzureStorageConfiguration {
 
     @Bean

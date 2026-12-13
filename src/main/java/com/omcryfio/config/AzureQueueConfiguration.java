@@ -5,12 +5,12 @@ import com.azure.storage.queue.QueueClientBuilder;
 import com.azure.storage.queue.QueueMessageEncoding;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import com.azure.storage.queue.QueueClient;
 
 
 @Configuration
-@Profile("dev")
+@ConditionalOnProperty(prefix = "omcryfio.azure", name = "enabled", havingValue = "true")
 public class AzureQueueConfiguration {
     @Bean
     public QueueClient verificationRequestsQueueClient(AzureStorageProperties properties){

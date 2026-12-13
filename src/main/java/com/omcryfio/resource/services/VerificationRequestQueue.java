@@ -5,14 +5,14 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.omcryfio.resource.services.FileVerificationJobService.ClaimedVerificationJob;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
 
 @Service
-@Profile("dev")
+@ConditionalOnProperty(prefix = "omcryfio.azure", name = "enabled", havingValue = "true")
 public class VerificationRequestQueue {
     private final QueueClient verificationRequestsQueueClient;
     private final ObjectMapper objectMapper = new ObjectMapper();

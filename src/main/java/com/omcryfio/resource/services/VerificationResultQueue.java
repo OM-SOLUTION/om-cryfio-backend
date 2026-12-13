@@ -5,13 +5,13 @@ import com.azure.storage.queue.models.QueueMessageItem;
 import com.omcryfio.common.exception.InvalidVerificationMessageException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import com.omcryfio.resource.services.FileVerificationJobService.VerificationResult;
 
 @Slf4j
 @Service
-@Profile("dev")
+@ConditionalOnProperty(prefix = "omcryfio.azure", name = "enabled", havingValue = "true")
 public class VerificationResultQueue {
     private static final long MAX_INVALID_MESSAGE_RECEIVES = 5;
     private static final int MAX_MESSAGES_PER_BATCH = 32;

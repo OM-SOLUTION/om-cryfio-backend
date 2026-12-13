@@ -9,7 +9,7 @@ import com.azure.storage.blob.sas.BlobSasPermission;
 import com.azure.storage.blob.sas.BlobServiceSasSignatureValues;
 import com.azure.storage.common.sas.SasProtocol;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -18,7 +18,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
 @Service
-@Profile("dev")
+@ConditionalOnProperty(prefix = "omcryfio.azure", name = "enabled", havingValue = "true")
 @RequiredArgsConstructor
 public class AzureBlobStorageService {
     private static final Duration DOWNLOAD_URL_TTL = Duration.ofMinutes(15);
