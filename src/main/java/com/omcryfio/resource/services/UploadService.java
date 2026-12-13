@@ -222,7 +222,7 @@ public class UploadService {
     private void checkQuota(Account owner, long incomingEncryptedBytes) {
         long reservedOrUsedBytes = fileVersionRepository.sumEncryptedBytesByOwnerAndStatusIn(
                 owner.getId(),
-                FileVersionStatus.COUNTED_IN_QUOT
+                FileVersionStatus.COUNTED_IN_QUOTA
         );
 
         if (

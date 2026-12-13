@@ -8,7 +8,7 @@ public enum FileVersionStatus {
     ACTIVE,
     CLEANUP_PENDING,
     CLEANED;
-    public static final List<FileVersionStatus> COUNTED_IN_QUOT = List.of(
+    public static final List<FileVersionStatus> COUNTED_IN_QUOTA = List.of(
             PENDING_UPLOAD,
             VERIFYING,
             CLEANUP_PENDING,

@@ -26,7 +26,7 @@ public class AccountProfileService {
         AccountProfile profile = accountProfileRepository.findById(accountId)
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,"Account profile was not found"));
         Account account = profile.getAccount();
-        long usedBytes = fileVersionRepository.sumEncryptedBytesByOwnerAndStatusIn(accountId, FileVersionStatus.COUNTED_IN_QUOT);
+        long usedBytes = fileVersionRepository.sumEncryptedBytesByOwnerAndStatusIn(accountId, FileVersionStatus.COUNTED_IN_QUOTA);
         return new AccountProfileResponse(
                 account.getId(),
                 account.getEmail(),

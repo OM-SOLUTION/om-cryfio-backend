@@ -11,27 +11,28 @@ import java.security.MessageDigest;
 @Component
 public class RegistrationInviteValidator {
     private final boolean inviteOnly;
-    private final byte[] invideCode;
+    private final byte[] inviteCode;
 
     public RegistrationInviteValidator(
             @Value("${omcryfio.registration.invite-only}") boolean inviteOnly,
             @Value("${omcryfio.registration.invite-code:}") String inviteCode
-    ){
-        if(inviteOnly && (inviteCode == null || inviteCode.isBlank())){
+    ) {
+        if (inviteOnly && (inviteCode == null || inviteCode.isBlank())) {
             throw new IllegalStateException("omcryfio.registration.invite-code is required when invite-only registration is enabled");
         }
         this.inviteOnly = inviteOnly;
-        this.invideCode = inviteCode == null ? new byte[0] :inviteCode.trim().getBytes(StandardCharsets.UTF_8);
+        this.inviteCode = inviteCode == null ? new byte[0] : inviteCode.trim().getBytes(StandardCharsets.UTF_8);
     }
-    public void validate(String submittedCode){
-        if(!inviteOnly){
+
+    public void validate(String submittedCode) {
+        if (!inviteOnly) {
             return;
         }
-        if(submittedCode == null || submittedCode.isBlank()){
+        if (submittedCode == null || submittedCode.isBlank()) {
             throw new ApiException(ErrorCode.INVITE_CODE_INVALID);
         }
         byte[] submitted = submittedCode.trim().getBytes(StandardCharsets.UTF_8);
-        if(!MessageDigest.isEqual(invideCode,submitted)){
+        if (!MessageDigest.isEqual(inviteCode, submitted)) {
             throw new ApiException(ErrorCode.INVITE_CODE_INVALID);
         }
     }
