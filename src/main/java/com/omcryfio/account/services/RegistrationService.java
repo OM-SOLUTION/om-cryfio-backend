@@ -41,6 +41,7 @@ public class RegistrationService {
 
     @Transactional
     public PrepareRegistrationResponse prepare(PrepareRegistrationRequest request) {
+        registrationInviteValidator.validate(request.inviteCode());
         Account account = Account.createPending(request.email());
         accountRepository.deleteExpiredPendingAccountByEmail(account.getEmail(),Instant.now().minus(Account.REGISTRATION_PHASE_TTL));
         if (accountRepository.existsByEmail(account.getEmail())) {

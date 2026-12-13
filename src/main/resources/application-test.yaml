@@ -23,6 +23,6 @@ storage:
     secret-key: ${TEST_GARAGE_SECRET_KEY}
     bucket: cryfio-test
 
-  omcryfio:
-    registration:
-      invite-only: false
+omcryfio:
+  registration:
+    invite-only: false

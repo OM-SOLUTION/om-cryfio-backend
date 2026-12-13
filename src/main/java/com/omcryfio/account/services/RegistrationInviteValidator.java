@@ -10,6 +10,7 @@ import java.security.MessageDigest;
 
 @Component
 public class RegistrationInviteValidator {
+    private static final int MAX_INVITE_CODE_LENGTH = 64;
     private final boolean inviteOnly;
     private final byte[] inviteCode;
 
@@ -19,6 +20,9 @@ public class RegistrationInviteValidator {
     ) {
         if (inviteOnly && (inviteCode == null || inviteCode.isBlank())) {
             throw new IllegalStateException("omcryfio.registration.invite-code is required when invite-only registration is enabled");
+        }
+        if (inviteCode != null && inviteCode.trim().length() > MAX_INVITE_CODE_LENGTH) {
+            throw new IllegalStateException("omcryfio.registration.invite-code cannot exceed " + MAX_INVITE_CODE_LENGTH + " characters");
         }
         this.inviteOnly = inviteOnly;
         this.inviteCode = inviteCode == null ? new byte[0] : inviteCode.trim().getBytes(StandardCharsets.UTF_8);
