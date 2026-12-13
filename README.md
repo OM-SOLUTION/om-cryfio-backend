@@ -1,13 +1,9 @@
-# om-cryfio-backend
-Secure REST API for OM-Cryfio, handling authentication, authorization, encrypted file metadata, key management, sharing, and storage coordination.
+# omcryfio-backend
 
-## Running tests
+Secure REST API for OM-Cryfio: authentication (SRP-6a + device-bound sessions), end-to-end encrypted file metadata, key envelopes, recycle bin and storage coordination with Azure Blob Storage.
 
-The Spring context test uses the `test` profile and expects PostgreSQL,
-Redis, and Garage at Docker service hostnames.
+## Run locally (dev)
 
-Start Docker, then run:
-
-```powershell
-docker compose -f compose.test.yaml --profile checks run --rm checks
-```
+1. Copy `.env.example` to `.env` and fill in the values.
+2. Start PostgreSQL and Redis: `docker compose up -d`
+3. Run the app with the `dev` profile.
