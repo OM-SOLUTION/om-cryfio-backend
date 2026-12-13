@@ -23,6 +23,8 @@ storage:
     endpoint: ${AZURE_BLOB_ENDPOINT}
     container: ${AZURE_BLOB_CONTAINER}
     queue-endpoint: ${AZURE_QUEUE_ENDPOINT}
+    account-name: ${AZURE_STORAGE_ACCOUNT_NAME}
+    account-key: ${AZURE_STORAGE_ACCOUNT_KEY}
 
 omcryfio:
   azure:

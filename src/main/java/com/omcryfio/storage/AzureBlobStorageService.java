@@ -8,6 +8,7 @@ import com.azure.storage.blob.models.UserDelegationKey;
 import com.azure.storage.blob.sas.BlobSasPermission;
 import com.azure.storage.blob.sas.BlobServiceSasSignatureValues;
 import com.azure.storage.common.sas.SasProtocol;
+import com.omcryfio.config.AzureStorageProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ public class AzureBlobStorageService {
     private static final Duration DOWNLOAD_URL_TTL = Duration.ofMinutes(15);
     private static final Duration UPLOAD_URL_TTL = Duration.ofMinutes(15);
     private final BlobServiceClient blobServiceClient;
+    private final AzureStorageProperties azureStorageProperties;
     private final BlobContainerClient blobContainerClient;
 
     public BlobMetadata getMetadata(String blobName) {
@@ -47,20 +49,13 @@ public class AzureBlobStorageService {
         OffsetDateTime startsAt = now.minusMinutes(5);
         OffsetDateTime expiresAt = now.plus(DOWNLOAD_URL_TTL);
 
-        UserDelegationKey delegationKey = blobServiceClient.getUserDelegationKey(
-                startsAt,
-                expiresAt
-        );
 
         BlobSasPermission permission = new BlobSasPermission().setReadPermission(true);
         BlobServiceSasSignatureValues sasValue = new BlobServiceSasSignatureValues(expiresAt, permission)
                 .setStartTime(startsAt)
                 .setProtocol(SasProtocol.HTTPS_ONLY);
 
-        String sasToken = blobClient.generateUserDelegationSas(
-                sasValue,
-                delegationKey
-        );
+        String sasToken = createSasToken(blobClient, sasValue, startsAt, expiresAt);
 
         return new PreparedDownload(
                 blobClient.getBlobUrl() + "?" + sasToken,
@@ -75,10 +70,6 @@ public class AzureBlobStorageService {
         OffsetDateTime startAt = now.minusMinutes(5);
         OffsetDateTime expiredAt = now.plus(UPLOAD_URL_TTL);
 
-        UserDelegationKey delegationKey = blobServiceClient.getUserDelegationKey(
-                startAt,
-                expiredAt
-        );
 
         BlobSasPermission permission = new BlobSasPermission()
                 .setCreatePermission(true);
@@ -87,16 +78,25 @@ public class AzureBlobStorageService {
                 .setStartTime(startAt)
                 .setProtocol(SasProtocol.HTTPS_ONLY);
 
-        String sasToken = blobClient.generateUserDelegationSas(
-                sasValues,
-                delegationKey
-        );
+        String sasToken = createSasToken(blobClient, sasValues, startAt, expiredAt);
         return new PreparedUpload(
                 blobClient.getBlobUrl() + "?" + sasToken,
                 expiredAt.toInstant()
         );
     }
 
+    private String createSasToken(
+            BlobClient blobClient,
+            BlobServiceSasSignatureValues sasValues,
+            OffsetDateTime startsAt,
+            OffsetDateTime expiresAt
+    ) {
+        if (azureStorageProperties.usesAccountKey()) {
+            return blobClient.generateSas(sasValues);
+        }
+        UserDelegationKey delegationKey = blobServiceClient.getUserDelegationKey(startsAt, expiresAt);
+        return blobClient.generateUserDelegationSas(sasValues, delegationKey);
+    }
 
     public record BlobMetadata(
             long sizeBytes,

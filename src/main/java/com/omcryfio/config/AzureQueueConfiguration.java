@@ -1,45 +1,43 @@
 package com.omcryfio.config;
 
 import com.azure.identity.DefaultAzureCredentialBuilder;
+import com.azure.storage.queue.QueueClient;
 import com.azure.storage.queue.QueueClientBuilder;
 import com.azure.storage.queue.QueueMessageEncoding;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import com.azure.storage.queue.QueueClient;
 
 
 @Configuration
 @ConditionalOnProperty(prefix = "omcryfio.azure", name = "enabled", havingValue = "true")
 public class AzureQueueConfiguration {
     @Bean
-    public QueueClient verificationRequestsQueueClient(AzureStorageProperties properties){
-        return new QueueClientBuilder()
-                .endpoint(properties.getQueueEndpoint())
-                .queueName("verification-requests")
-                .credential(new DefaultAzureCredentialBuilder().build())
-                .messageEncoding(QueueMessageEncoding.BASE64)
-                .buildClient();
+    public QueueClient verificationRequestsQueueClient(AzureStorageProperties properties) {
+        return queueClient(properties, "verification-requests");
     }
 
     @Bean
-    public QueueClient verificationResultsQueueClient(AzureStorageProperties properties){
-        return new QueueClientBuilder()
-                .endpoint(properties.getQueueEndpoint())
-                .queueName("verification-results")
-                .credential(new DefaultAzureCredentialBuilder().build())
-                .messageEncoding(QueueMessageEncoding.BASE64)
-                .buildClient();
+    public QueueClient verificationResultsQueueClient(AzureStorageProperties properties) {
+        return queueClient(properties, "verification-results");
     }
 
     @Bean
-    public QueueClient verificationResultsPoisonQueueClient(AzureStorageProperties properties){
-        return new QueueClientBuilder()
+    public QueueClient verificationResultsPoisonQueueClient(AzureStorageProperties properties) {
+        return queueClient(properties, "verification-results-poison");
+    }
+
+    private QueueClient queueClient(AzureStorageProperties properties, String queueName) {
+        QueueClientBuilder builder = new QueueClientBuilder()
                 .endpoint(properties.getQueueEndpoint())
-                .queueName("verification-results-poison")
-                .credential(new DefaultAzureCredentialBuilder().build())
-                .messageEncoding(QueueMessageEncoding.BASE64)
-                .buildClient();
+                .queueName(queueName)
+                .messageEncoding(QueueMessageEncoding.BASE64);
+        if (properties.usesAccountKey()) {
+            builder.credential(properties.sharedKeyCredential());
+        } else {
+            builder.credential(new DefaultAzureCredentialBuilder().build());
+        }
+        return builder.buildClient();
     }
 
 
