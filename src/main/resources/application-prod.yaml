@@ -1,0 +1,46 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:postgres}:${DB_PORT:5432}/${DB_NAME}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+
+server:
+  forward-headers-strategy: native
+  shutdown: graceful
+
+authentication:
+  fake-salt-secret: ${AUTH_FAKE_SALT_SECRET}
+  jwt-secret: ${AUTH_JWT_SECRET}
+
+storage:
+  azure:
+    endpoint: ${AZURE_BLOB_ENDPOINT}
+    container: ${AZURE_BLOB_CONTAINER}
+    queue-endpoint: ${AZURE_QUEUE_ENDPOINT}
+
+omcryfio:
+  azure:
+    enabled: true
+  auth:
+    refresh-proof-uri: ${OMCRYFIO_REFRESH_PROOF_URI:https://api.omcryfio.online/api/v1/auth/refresh}
+  mail:
+    resend-enabled: true
+    resend-api-key: ${RESEND_API_KEY}
+  registration:
+    invite-only: true
+    invite-code: ${REGISTRATION_INVITE_CODE}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

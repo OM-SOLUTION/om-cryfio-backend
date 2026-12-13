@@ -13,10 +13,14 @@ RUN ./mvnw -B -DskipTests package
 
 FROM eclipse-temurin:21-jre AS runtime
 
+RUN groupadd --system omcryfio && useradd --system --gid omcryfio --no-create-home omcryfio
+
 WORKDIR /app
 
-COPY --from=build /workspace/target/omcryfio-backend-0.0.1-SNAPSHOT.jar app.jar
+COPY --from=build /workspace/target/*.jar app.jar
+
+USER omcryfio
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
