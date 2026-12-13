@@ -8,5 +8,6 @@ public record AccountProfileResponse(
         String firstName,
         String lastName,
         String username,
-        long quotaBytes
+        long quotaBytes,
+        long usedBytes
 ) {}

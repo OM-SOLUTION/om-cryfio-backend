@@ -38,3 +38,7 @@ omcryfio:
     resend-enabled: ${RESEND_ENABLED:false}
     resend-api-key: ${RESEND_API_KEY:}
     from: ${MAIL_FROM:OM-Cryfio <verification-noreply@omcryfio.online>}
+
+  registration:
+    invite-only: ${REGISTRATION_INVITE_ONLY:true}
+    invite-code: ${REGISTRATION_INVITE_CODE:}
