@@ -17,6 +17,7 @@ public record InitializeUploadRequest(
         long plaintextSizeBytes,
 
         @Positive(message ="encrypted size must be greater then zero")
+        @Max(value = 2_214_592_512L,message = "Encrypted file size cannot exceed 2 GiB plus encryption overhead")
         long encryptedSizeBytes,
         @NotBlank(message = "Ciphertext SHA-256 is required")
         String ciphertextSha256,
@@ -34,4 +35,9 @@ public record InitializeUploadRequest(
                 @NotBlank(message = "Encrypted DEK is required")
                 String encryptedDek
         ){}
+
+        @AssertTrue(message = "Encrypted size cannot be smaller than plaintext size")
+        public boolean isEncryptedSizeValid(){
+                return encryptedSizeBytes >= plaintextSizeBytes;
+        }
 }
