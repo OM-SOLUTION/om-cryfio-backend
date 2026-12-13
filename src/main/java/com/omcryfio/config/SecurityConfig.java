@@ -45,6 +45,8 @@ public class SecurityConfig {
                                 ).permitAll()
                                 .requestMatchers("/actuator/health")
                                 .permitAll()
+                                .requestMatchers(HttpMethod.GET, "/api/v1/status")
+                                .permitAll()
                                 .requestMatchers(
                                         HttpMethod.POST,
                                         "/api/v1/auth/srp/start"
