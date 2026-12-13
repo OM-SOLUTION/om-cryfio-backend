@@ -2,8 +2,10 @@ package com.omcryfio.resource;
 
 import com.omcryfio.authentication.session.AuthenticatedSession;
 import com.omcryfio.common.api.ApiResponse;
+import com.omcryfio.resource.domain.enums.FileVersionStatus;
 import com.omcryfio.resource.dto.*;
 import com.omcryfio.resource.services.UploadService;
+import com.omcryfio.resource.services.UploadStatusService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
@@ -19,6 +21,7 @@ import java.util.UUID;
 @RequestMapping("/api/v1/uploads")
 public class UploadController {
     private final UploadService uploadService;
+    private final UploadStatusService uploadStatusService;
 
     @PostMapping
     public ResponseEntity<ApiResponse<InitializeUploadResponse>> initializeUpload(
@@ -30,28 +33,58 @@ public class UploadController {
                 request
         );
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(HttpStatus.CREATED.value(), "UPLOAD_INITIALIZED", "Upload initialized successfully", result));
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(
+                        HttpStatus.CREATED.value(),
+                        "UPLOAD_INITIALIZED",
+                        "Upload initialized successfully",
+                        result
+                ));
     }
-
+    @GetMapping("/{versionId}")
+    public ResponseEntity<ApiResponse<UploadStatusResponse>> getUploadStatus(
+            @AuthenticationPrincipal AuthenticatedSession currentSession,
+            @PathVariable UUID versionId
+    ){
+        UploadStatusResponse result = uploadStatusService.getStatus(currentSession.accountId(),versionId);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "UPLOAD_STATUS_RETRIEVED",
+                        "Upload status retrieved successfully",
+                        result
+                ));
+    }
     @PostMapping("/{versionId}/complete")
     public ResponseEntity<ApiResponse<CompleteUploadResponse>> completeUpload(
             @AuthenticationPrincipal AuthenticatedSession currentSession,
-            @PathVariable UUID versionId,
-            @Valid @RequestBody CompleteUploadRequest request
+            @PathVariable UUID versionId
     ) {
         CompleteUploadResponse result = uploadService.completeUpload(
                 currentSession.accountId(),
-                versionId,
-                request
+                versionId
         );
-        return ResponseEntity.ok(
+        if(result.status() == FileVersionStatus.ACTIVE){
+            return ResponseEntity.ok(
+                    ApiResponse.success(
+                            HttpStatus.OK.value(),
+                            "UPLOAD_COMPLETED",
+                            "Upload completed successfully",
+                            result
+                    )
+            );
+        }
+        return ResponseEntity.accepted().body(
+
                 ApiResponse.success(
                         HttpStatus.OK.value(),
-                        "UPLOAD_COMPLETED",
-                        "Upload completed successfully",
+                        "UPLOAD_VERIFYING",
+                        "Upload verification is in progress",
                         result
                 )
         );
+
 
     }
 

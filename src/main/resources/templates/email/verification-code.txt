@@ -1,0 +1,7 @@
+Verify your email
+
+Your OM-Cryfio verification code is: {{code}}
+
+This code expires in {{expiresInMinutes}} minutes. Never share it with anyone. OM-Cryfio will never ask you for it.
+
+If you didn't try to create an OM-Cryfio account, you can safely ignore this email.

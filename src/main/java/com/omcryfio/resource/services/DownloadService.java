@@ -9,7 +9,7 @@ import com.omcryfio.resource.dto.PrepareDownloadResponse;
 import com.omcryfio.resource.repository.FileVersionKeyEnvelopeRepository;
 import com.omcryfio.resource.repository.FileVersionRepository;
 import com.omcryfio.resource.repository.ResourceRepository;
-import com.omcryfio.storage.GarageUploadUrlService;
+import com.omcryfio.storage.AzureBlobStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +23,7 @@ public class DownloadService {
     private final ResourceRepository resourceRepository;
     private final FileVersionRepository fileVersionRepository;
     private final FileVersionKeyEnvelopeRepository fileVersionKeyEnvelopeRepository;
-    private final GarageUploadUrlService garageUploadUrlService;
+    private final AzureBlobStorageService azureBlobStorageService;
 
     @Transactional
     public PrepareDownloadResponse prepareDownload(UUID accountId,UUID resourceId){
@@ -43,7 +43,8 @@ public class DownloadService {
 
         FileVersionKeyEnvelope envelope = fileVersionKeyEnvelopeRepository.findByFileVersion_IdAndRecipientAccount_Id(activeVersion.getId(),accountId)
                 .orElseThrow(()->new ApiException(ErrorCode.FORBIDDEN,"No decryption envelope is available"));
-        GarageUploadUrlService.PreparedDownload preparedDownload = garageUploadUrlService.preparedDownload(activeVersion.getStorageObjectKey());
+        AzureBlobStorageService.PreparedDownload preparedDownload = azureBlobStorageService.preparedDownload(activeVersion.getStorageObjectKey());
+
         return new PrepareDownloadResponse(
                 Base64.getUrlEncoder().withoutPadding().encodeToString(envelope.getEncryptedDek()),
                 activeVersion.getPlaintextSizeBytes(),

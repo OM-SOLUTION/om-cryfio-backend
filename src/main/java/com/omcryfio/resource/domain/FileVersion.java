@@ -37,8 +37,9 @@ public class FileVersion {
     @Column(name = "storage_object_key", nullable = false, length = 255)
     private String storageObjectKey;
 
-    @Column(name = "multipart_upload_id", length = 512)
-    private String multipartUploadId;
+    @Column(name = "verification_etag", length = 255)
+    private String verificationEtag;
+
 
     @Column(name = "upload_url_expires_at", nullable = false)
     private Instant uploadUrlExpiresAt;
@@ -160,40 +161,6 @@ public class FileVersion {
         );
     }
 
-    public void setMultipartUploadId(String multipartUploadId) {
-        if (multipartUploadId == null || multipartUploadId.isBlank()) {
-            throw new IllegalArgumentException("Multipart upload ID is required");
-        }
-
-        if (this.multipartUploadId != null) {
-            throw new IllegalStateException("Multipart upload ID is already set");
-        }
-
-        this.multipartUploadId = multipartUploadId;
-    }
-
-    public void activate(Instant activatedAt) {
-        if (this.status != FileVersionStatus.PENDING_UPLOAD) {
-            throw new IllegalStateException("Only a pending upload can be activated");
-        }
-
-        this.status = FileVersionStatus.ACTIVE;
-        this.activatedAt = Objects.requireNonNull(activatedAt, "Activation time is required");
-    }
-
-    public void activateFinalCopy(String finalObjectKey, Instant activatedAt) {
-        if (this.status != FileVersionStatus.PENDING_UPLOAD) {
-            throw new IllegalArgumentException("Only a pending upload can be activated");
-        }
-        if (finalObjectKey == null || finalObjectKey.isBlank() || finalObjectKey.length() > 255) {
-            throw new IllegalArgumentException("Final storage object key is invalid");
-        }
-        Instant activationTime = Objects.requireNonNull(activatedAt, "Activation time is required");
-        this.storageObjectKey = finalObjectKey;
-        this.status = FileVersionStatus.ACTIVE;
-        this.activatedAt = activationTime;
-    }
-
     public void markForCleanup() {
         if (this.status != FileVersionStatus.PENDING_UPLOAD) {
             throw new IllegalStateException("Only pending uploads can be marked for cleanup");
@@ -245,6 +212,29 @@ public class FileVersion {
         this.status = FileVersionStatus.CLEANED;
     }
 
+    public void startVerification(String eTag){
+        if(this.status != FileVersionStatus.PENDING_UPLOAD){
+            throw new IllegalStateException("Only a pending upload can start verification");
+        }
+        if(eTag == null || eTag.isBlank() || eTag.length() > 255){
+            throw new IllegalArgumentException("Blob ETag is invalid");
+        }
+        this.verificationEtag = eTag;
+        this.status =FileVersionStatus.VERIFYING;
+    }
+    public void activateVerified(Instant activatedAt){
+        if(this.status != FileVersionStatus.VERIFYING){
+            throw new IllegalStateException("Only a verifying upload can be activated");
+        }
+        this.activatedAt = Objects.requireNonNull(activatedAt, "Activation time is required");
+        this.status = FileVersionStatus.ACTIVE;
+    }
+    public void markVerificationFailed(){
+        if(this.status != FileVersionStatus.VERIFYING){
+            throw new IllegalStateException("Only a verifying upload can fail verification");
+        }
+        this.status = FileVersionStatus.CLEANUP_PENDING;
+    }
     @PrePersist
     private void onCreate() {
         Instant now = Instant.now();
