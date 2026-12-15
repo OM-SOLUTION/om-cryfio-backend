@@ -25,7 +25,7 @@ public class LoginAttemptLimiter {
 
             end
             return count
-            """);
+            """,Long.class);
     private final StringRedisTemplate redisTemplate;
     public boolean isBlocked(String normalizedEmail){
         String count = redisTemplate.opsForValue().get(redisKey(normalizedEmail));
