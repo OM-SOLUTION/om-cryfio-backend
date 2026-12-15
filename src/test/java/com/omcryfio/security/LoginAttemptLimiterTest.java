@@ -1,7 +1,6 @@
 package com.omcryfio.security;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -70,9 +69,6 @@ class LoginAttemptLimiterTest {
     }
 
     @Test
-    @Disabled("Known bug: the script declares no result type, so a failed login returns 500 against a real "
-            + "Redis. Remove this annotation once LoginAttemptLimiter passes Long.class.")
-    @SuppressWarnings("unchecked")
     void counterScriptDeclaresItsNumericResult() {
         limiter.recordFailure(EMAIL);
 
