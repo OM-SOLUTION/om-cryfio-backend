@@ -2,8 +2,11 @@ package com.omcryfio.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.omcryfio.authentication.session.JwtSessionAuthenticationFilter;
+import com.omcryfio.common.api.ApiResponse;
+import com.omcryfio.common.exception.ErrorCode;
 import com.omcryfio.security.RateLimitFilter;
 import com.omcryfio.security.RequestRateLimiter;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -14,6 +17,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import java.util.List;
 
 @Configuration
 public class SecurityConfig {
@@ -27,7 +32,7 @@ public class SecurityConfig {
     ) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(session ->session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize ->
                         authorize
                                 .requestMatchers(
@@ -70,10 +75,22 @@ public class SecurityConfig {
                 .addFilterBefore(jwtSessionAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new RateLimitFilter(requestRateLimiter, objectMapper), JwtSessionAuthenticationFilter.class)
                 .httpBasic(AbstractHttpConfigurer::disable)
-                .formLogin(AbstractHttpConfigurer::disable);
+                .formLogin(AbstractHttpConfigurer::disable).exceptionHandling(exception -> exception
+                        .authenticationEntryPoint((request, response, authenticationException) -> {
+                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                            response.setContentType("application/json");
+                            objectMapper.writeValue(response.getOutputStream(), ApiResponse.error(
+                                    HttpServletResponse.SC_UNAUTHORIZED,
+                                    ErrorCode.UNAUTHORIZED.name(),
+                                    ErrorCode.UNAUTHORIZED.getDefaultMessage(),
+                                    List.of()
+                            ));
+                        })
+                );
 
         return http.build();
     }
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();

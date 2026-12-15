@@ -1,5 +1,6 @@
 package com.omcryfio.authentication.session;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.omcryfio.account.domain.enums.AccountStatus;
 import com.omcryfio.account.repository.AccountSessionRepository;
 import jakarta.servlet.FilterChain;
@@ -34,7 +35,7 @@ class JwtSessionAuthenticationFilterTest {
     private final UUID sessionId = UUID.randomUUID();
     private final JwtDecoder decoder = mock(JwtDecoder.class);
     private final AccountSessionRepository sessions = mock(AccountSessionRepository.class);
-    private final JwtSessionAuthenticationFilter filter = new JwtSessionAuthenticationFilter(decoder, sessions);
+    private final JwtSessionAuthenticationFilter filter = new JwtSessionAuthenticationFilter(decoder, sessions,new ObjectMapper().findAndRegisterModules());
 
     private final MockHttpServletResponse response = new MockHttpServletResponse();
     private final AtomicBoolean continued = new AtomicBoolean();
