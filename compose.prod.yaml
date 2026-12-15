@@ -23,6 +23,7 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     mem_limit: 1g
+    stop_grace_period: 40s
     depends_on:
       postgres:
         condition: service_healthy
