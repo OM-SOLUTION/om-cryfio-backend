@@ -12,6 +12,8 @@
     <version>0.0.1-SNAPSHOT</version>
 
     <properties>
+        <verifier.environment>dev</verifier.environment>
+        <verifier.storage-account>omcryfiodev</verifier.storage-account>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
@@ -67,8 +69,8 @@
                 <artifactId>azure-functions-maven-plugin</artifactId>
                 <version>1.42.0</version>
                 <configuration>
-                    <appName>omcryfio-dev-verifier</appName>
-                    <resourceGroup>rg-omcryfio-dev</resourceGroup>
+                    <appName>omcryfio-${verifier.environment}-verifier</appName>
+                    <resourceGroup>rg-omcryfio-${verifier.environment}</resourceGroup>
                     <region>spaincentral</region>
                     <runtime>
                         <os>linux</os>
@@ -77,11 +79,11 @@
                     <appSettings>
                         <property>
                             <name>VerifierQueue__queueServiceUri</name>
-                            <value>https://omcryfiodev.queue.core.windows.net</value>
+                            <value>https://${verifier.storage-account}.queue.core.windows.net</value>
                         </property>
                         <property>
                             <name>AZURE_BLOB_ENDPOINT</name>
-                            <value>https://omcryfiodev.blob.core.windows.net</value>
+                            <value>https://${verifier.storage-account}.blob.core.windows.net</value>
                         </property>
                         <property>
                             <name>AZURE_BLOB_CONTAINER</name>

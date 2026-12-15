@@ -40,3 +40,4 @@ build/
 # Local test and deploy artifacts
 verifier.zip
 payload.json
+!.env.prod.example
