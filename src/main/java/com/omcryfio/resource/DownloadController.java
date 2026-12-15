@@ -5,6 +5,7 @@ import com.omcryfio.common.api.ApiResponse;
 import com.omcryfio.resource.dto.PrepareDownloadResponse;
 import com.omcryfio.resource.services.DownloadService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,19 +21,21 @@ import java.util.UUID;
 @RequestMapping("/api/v1/files")
 public class DownloadController {
     private final DownloadService downloadService;
+
     @GetMapping("/{resourceId}/download")
     public ResponseEntity<ApiResponse<PrepareDownloadResponse>> prepareDownload(
-            @AuthenticationPrincipal AuthenticatedSession curentSession,
+            @AuthenticationPrincipal AuthenticatedSession currentSession,
             @PathVariable UUID resourceId
-    ){
-        PrepareDownloadResponse result = downloadService.prepareDownload(curentSession.accountId(),resourceId);
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        HttpStatus.OK.value(),
-                        "DOWNLOAD_PREPARED",
-                        "Download prepared successfully",
-                        result
-                )
-        );
+    ) {
+        PrepareDownloadResponse result = downloadService.prepareDownload(currentSession.accountId(), resourceId);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(
+                                HttpStatus.OK.value(),
+                                "DOWNLOAD_PREPARED",
+                                "Download prepared successfully",
+                                result
+                        )
+                );
     }
 }
