@@ -62,7 +62,7 @@ public class VerifyBlobFunction {
             if(statusCode == 404 || statusCode == 412){
                 result = new VerificationResult(
                         request.jobId(),
-                        request.claimToken,
+                        request.claimToken(),
                         "BLOB_UNAVAILABLE",
                         null,
                         0,
