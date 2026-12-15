@@ -283,7 +283,7 @@ public class RegistrationService {
 
     private void validateSrpConfiguration(UploadEncryptionMaterialRequest.SrpCredentials srpCredentials) {
         if (!SrpConfiguration.PROTOCOL.equals(srpCredentials.protocol())) {
-            throw new ApiException(ErrorCode.INVALID_REQUEST, "Unsupported SRP group");
+            throw new ApiException(ErrorCode.INVALID_REQUEST, "Unsupported SRP protocol");
         }
         if (!SrpConfiguration.GROUP_ID.equals(srpCredentials.groupId())) {
             throw new ApiException(ErrorCode.INVALID_REQUEST, "Unsupported SRP group");
