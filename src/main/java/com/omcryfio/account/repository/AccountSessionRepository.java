@@ -2,11 +2,12 @@ package com.omcryfio.account.repository;
 
 import com.omcryfio.account.domain.AccountSession;
 import com.omcryfio.account.domain.enums.AccountStatus;
-import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,4 +48,11 @@ public interface AccountSessionRepository extends JpaRepository<AccountSession, 
                 SELECT session FROM AccountSession session WHERE session.id = :sessionId
             """)
     Optional<AccountSession> findByIdForUpdate(@Param("sessionId") UUID sessionId);
+
+    @Modifying
+    @Query("""
+                DELETE FROM AccountSession session 
+                WHERE session.expiresAt <= :cutoff OR session.revokedAt <= :cutoff
+            """)
+    int deleteEndedBefore(@Param("cutoff") Instant cutoff);
 }

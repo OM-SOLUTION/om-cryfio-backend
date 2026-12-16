@@ -78,7 +78,7 @@ public class UploadController {
         return ResponseEntity.accepted().body(
 
                 ApiResponse.success(
-                        HttpStatus.OK.value(),
+                        HttpStatus.ACCEPTED.value(),
                         "UPLOAD_VERIFYING",
                         "Upload verification is in progress",
                         result
