@@ -19,6 +19,8 @@ import java.util.UUID;
 public class Account {
     public static final long DEFAULT_QUOTA_BYTES = 5L * 1024L * 1024L * 1024L;
     public static final Duration REGISTRATION_PHASE_TTL = Duration.ofMinutes(30);
+    public static final Duration DELETION_GRACE_PERIOD = Duration.ofDays(30);
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false, updatable = false)
@@ -102,6 +104,26 @@ public class Account {
         this.status = AccountStatus.ACTIVE;
         this.activatedAt = Objects.requireNonNull(activatedAt, "Activation time required");
     }
+
+    public void requestDeletion(Instant requestedAt){
+        if(this.status != AccountStatus.ACTIVE){
+            throw new IllegalStateException("Only an active account can be deleted");
+        }
+        this.status = AccountStatus.DELETION_PENDING;
+        this.deletionRequestedAt = Objects.requireNonNull(requestedAt, "Deletion request time required");
+        this.purgeScheduledAt = requestedAt.plus(DELETION_GRACE_PERIOD);
+    }
+
+    public void cancelDeletion(){
+        if(this.status != AccountStatus.DELETION_PENDING){
+            throw new IllegalStateException("Account deletion is not pending");
+        }
+        this.status = AccountStatus.ACTIVE;
+        this.deletionRequestedAt = null;
+        this.purgeScheduledAt = null;
+    }
+
+
     public boolean isPendingRegistrationExpired(Instant now){
         Objects.requireNonNull(now,"Current time is required");
         if(status != AccountStatus.PENDING_REGISTRATION){
