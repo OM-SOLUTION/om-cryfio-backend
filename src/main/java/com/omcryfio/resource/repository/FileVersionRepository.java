@@ -99,7 +99,6 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
             """)
     Optional<FileVersion> findForVerificationResult(@Param("versionId") UUID versionId);
 
-    @Modifying
     @Query(value = """
                 SELECT fileVersion.storageObjectKey FROM FileVersion fileVersion
                 WHERE fileVersion.resource.owner.id = :ownerAccountId

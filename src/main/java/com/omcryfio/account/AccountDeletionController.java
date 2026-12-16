@@ -40,7 +40,7 @@ public class AccountDeletionController {
     ) {
         AccountDeletionResponse result = accountDeletionService.confirmDeletion(request);
         return ResponseEntity.ok(ApiResponse.success(
-                HttpStatus.ACCEPTED.value(),
+                HttpStatus.OK.value(),
                 "ACCOUNT_DELETION_SCHEDULED",
                 "Account deletion has been scheduled",
                 result

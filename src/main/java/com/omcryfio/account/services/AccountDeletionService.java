@@ -27,6 +27,8 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class AccountDeletionService {
     private static final String KEY_PREFIX = "account-deletion:code:";
+    private static final String COOLDOWN_PREFIX = "account-deletion:cooldown:";
+    private static final Duration RESEND_COOLDOWN = Duration.ofMinutes(1);
     private static final Duration CODE_TTL = Duration.ofMinutes(10);
     private static final long MAX_ATTEMPTS = 5;
     private final AccountRepository accountRepository;
@@ -43,6 +45,11 @@ public class AccountDeletionService {
         String codeHash = passwordEncoder.encode(code);
         Optional<Account> account =  accountRepository.findByEmail(email);
         if(account.isEmpty() || account.get().getStatus() != AccountStatus.ACTIVE){
+            return;
+        }
+        Boolean cooldownStarted = redisTemplate.opsForValue()
+                .setIfAbsent(COOLDOWN_PREFIX + email,"1",RESEND_COOLDOWN);
+        if(!Boolean.TRUE.equals(cooldownStarted)){
             return;
         }
         String key = redisKey(email);
