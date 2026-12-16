@@ -21,25 +21,37 @@ import java.util.Map;
 @ConditionalOnProperty(name = "omcryfio.mail.resend-enabled", havingValue = "true")
 public class EmailVerificationCodeSender implements VerificationCodeSender {
     private static final String SUBJECT = "Your OM-Cryfio verification code";
+    private static final String DELETION_SUBJECT = "Confirm your OM-Cryfio account deletion";
+
     private final ResendEmailClient resendEmailClient;
     private final EmailTemplateRenderer emailTemplateRenderer;
 
     @Async
     @Override
     public void sendRegistrationCode(String email, String code, Instant expiresAt) {
-        long secondsLeft = Math.max(0, Duration.between(Instant.now(), expiresAt).toSeconds());
-        String expiresInMinutes = Long.toString(Math.max(1, (secondsLeft + 59) / 60));
-        Map<String, String> variables = Map.of("code", code, "expiresInMinutes", expiresInMinutes);
+        send(email,SUBJECT,"verification-code",code,expiresAt);
+    }
+
+    @Async
+    @Override
+    public void sendAccountDeletionCode(String email,String code,Instant expiresAt){
+        send(email,DELETION_SUBJECT,"account-deletion-code",code,expiresAt);
+    }
+
+    private void send(String email,String subject,String template,String code,Instant expiresAt){
+        long secondsLeft = Math.max(0,Duration.between(Instant.now(),expiresAt).toSeconds());
+        String expiresInMinutes = Long.toString(Math.max(1,(secondsLeft + 59) / 60));
+        Map<String,String> variables = Map.of("code",code,"expiresInMinutes",expiresInMinutes);
         EmailMessage message = new EmailMessage(
                 email,
-                SUBJECT,
-                emailTemplateRenderer.render("verification-code.html", variables),
-                emailTemplateRenderer.render("verification-code.txt", variables)
+                subject,
+                emailTemplateRenderer.render(template + ".html", variables),
+                emailTemplateRenderer.render(template + ".txt", variables)
         );
-        try {
+        try{
             resendEmailClient.send(message);
-        } catch (EmailDeliveryException exception) {
-            log.error("Could not send verification email", exception);
+        }catch (EmailDeliveryException exception){
+            log.error("Could not send {} email", template, exception);
         }
     }
 }
