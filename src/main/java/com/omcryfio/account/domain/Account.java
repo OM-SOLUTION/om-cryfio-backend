@@ -122,6 +122,14 @@ public class Account {
         this.deletionRequestedAt = null;
         this.purgeScheduledAt = null;
     }
+    public boolean isLoginAllowed(Instant now){
+        if(this.status == AccountStatus.ACTIVE){
+            return true;
+        }
+        return this.status == AccountStatus.DELETION_PENDING &&
+                this.purgeScheduledAt != null &&
+                this.purgeScheduledAt.isAfter(now);
+    }
 
 
     public boolean isPendingRegistrationExpired(Instant now){
