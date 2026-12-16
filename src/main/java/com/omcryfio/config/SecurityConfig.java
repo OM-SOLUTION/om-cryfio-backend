@@ -80,6 +80,8 @@ public class SecurityConfig {
                                         "/api/v1/account-deletion/confirm"
                                 )
                                 .permitAll()
+                                .requestMatchers("/api/v1/admin/maintenance")
+                                .permitAll()
                                 .anyRequest()
 
                                 .authenticated()
