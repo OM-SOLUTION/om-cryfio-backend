@@ -55,4 +55,11 @@ public interface AccountSessionRepository extends JpaRepository<AccountSession, 
                 WHERE session.expiresAt <= :cutoff OR session.revokedAt <= :cutoff
             """)
     int deleteEndedBefore(@Param("cutoff") Instant cutoff);
+
+    @Modifying
+    @Query("""
+                UPDATE AccountSession session SET session.revokedAt = :now
+                WHERE session.account.id = :accountId AND session.revokedAt IS NULL 
+            """)
+    int revokeAllForAccount(@Param("accountId") UUID accountId, @Param("now") Instant now);
 }

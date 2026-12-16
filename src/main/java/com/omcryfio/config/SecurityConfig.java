@@ -67,6 +67,12 @@ public class SecurityConfig {
                                         "/api/v1/auth/refresh"
                                 )
                                 .permitAll()
+                                .requestMatchers(
+                                        HttpMethod.POST,
+                                        "/api/v1/account-deletion/request",
+                                        "/api/v1/account-deletion/confirm"
+                                )
+                                .permitAll()
                                 .anyRequest()
 
                                 .authenticated()
