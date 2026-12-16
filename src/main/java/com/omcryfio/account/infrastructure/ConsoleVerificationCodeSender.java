@@ -17,4 +17,8 @@ public class ConsoleVerificationCodeSender implements VerificationCodeSender {
     public void sendRegistrationCode(String email, String code, Instant expiresAt) {
         log.warn("DEV EMAIL VERIFICATION: email={}, code={}, expiresAt={}", email, code, expiresAt);
     }
+    @Override
+    public void sendAccountDeletionCode(String email,String code,Instant expiresAt){
+        log.warn("DEV ACCOUNT DELETION: email={}, code={}, expiresAt={}", email, code, expiresAt);
+    }
 }

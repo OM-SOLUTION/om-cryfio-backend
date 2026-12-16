@@ -21,6 +21,8 @@ spring:
     validate-on-migrate: true
 
 omcryfio:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
   verification:
     scheduler-enabled: true
     dispatch-delay-ms: 2000

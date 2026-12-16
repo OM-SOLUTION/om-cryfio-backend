@@ -15,7 +15,7 @@ import java.io.IOException;
 import java.util.UUID;
 
 public class VerifyBlobFunction {
-    private static  final long MAX_DEQUEUE_COUNT = 3;
+    private static final long MAX_DEQUEUE_COUNT = 3;
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private static final BlobContainerClient CONTAINER_CLIENT = new BlobServiceClientBuilder()
             .endpoint(requiredEnvironmentVariable("AZURE_BLOB_ENDPOINT"))
@@ -57,9 +57,9 @@ public class VerifyBlobFunction {
                     hash.sizeBytes(),
                     hash.sha256Base64()
             );
-        }catch (BlobStorageException exception){
+        } catch (BlobStorageException exception) {
             int statusCode = exception.getStatusCode();
-            if(statusCode == 404 || statusCode == 412){
+            if (statusCode == 404 || statusCode == 412) {
                 result = new VerificationResult(
                         request.jobId(),
                         request.claimToken(),
@@ -80,8 +80,8 @@ public class VerifyBlobFunction {
                         null
                 );
             }
-        }catch (IOException | RuntimeException exception){
-            if(dequeueCount < MAX_DEQUEUE_COUNT){
+        } catch (IOException | RuntimeException exception) {
+            if (dequeueCount < MAX_DEQUEUE_COUNT) {
                 throw exception;
             }
             result = new VerificationResult(
