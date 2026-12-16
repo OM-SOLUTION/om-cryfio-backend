@@ -1,16 +1,17 @@
 package com.omcryfio.account.repository;
 
 import com.omcryfio.account.domain.Account;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.Optional;
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -35,11 +36,19 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     @Modifying
     @Query(value = """
                 DELETE FROM accounts WHERE email = :email AND status = 'PENDING_REGISTRATION' AND COALESCE(email_verified_at,created_at) <= :cutoff
-            """,nativeQuery = true)
+            """, nativeQuery = true)
     int deleteExpiredPendingAccountByEmail(
             @Param("email") String email,
             @Param("cutoff") Instant cutoff
     );
+
+    @Query(value = """
+                SELECT id FROM accounts
+                WHERE  status = 'DELETION_PENDING' AND purge_scheduled_at <= :now
+                ORDER BY purge_scheduled_at
+                LIMIT :limit
+            """, nativeQuery = true)
+    List<UUID> findDueForPurge(@Param("now") Instant now, @Param("limit") int limit);
 
 
 }

@@ -3,12 +3,13 @@ package com.omcryfio.resource.repository;
 import com.omcryfio.resource.domain.FileVersion;
 import com.omcryfio.resource.domain.enums.FileVersionStatus;
 import jakarta.persistence.LockModeType;
-import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.repository.query.Param;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.stereotype.Repository;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -83,7 +84,7 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
             Pageable pageable
     );
 
-    boolean existsByResource_IdAndStatusIn(UUID resourceId,Collection<FileVersionStatus> statuses);
+    boolean existsByResource_IdAndStatusIn(UUID resourceId, Collection<FileVersionStatus> statuses);
 
     @Query("""
                 SELECT fileVersion.storageObjectKey FROM FileVersion fileVersion
@@ -97,5 +98,13 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
                 WHERE fileVersion.id = :versionId
             """)
     Optional<FileVersion> findForVerificationResult(@Param("versionId") UUID versionId);
+
+    @Modifying
+    @Query(value = """
+                SELECT fileVersion.storageObjectKey FROM FileVersion fileVersion
+                WHERE fileVersion.resource.owner.id = :ownerAccountId
+            """)
+    List<String> findStorageObjectKeysByOwnerId(@Param("ownerAccountId") UUID ownerAccountId);
 }
+
 
