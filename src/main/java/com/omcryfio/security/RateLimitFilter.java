@@ -26,7 +26,9 @@ public class RateLimitFilter  extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !"POST".equalsIgnoreCase(request.getMethod()) || limitFor(request) == null;
+        boolean adminPath = request.getServletPath().startsWith("/api/v1/admin/");
+        boolean limitMethod = adminPath || "POST".equalsIgnoreCase(request.getMethod())
+        return !limitMethod || limitFor(request) == null;
     }
 
     @Override
