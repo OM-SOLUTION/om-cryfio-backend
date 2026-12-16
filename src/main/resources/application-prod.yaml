@@ -27,6 +27,9 @@ storage:
     account-key: ${AZURE_STORAGE_ACCOUNT_KEY}
 
 omcryfio:
+  cors:
+    allowed-origins: https://omcryfio.online,https://www.omcryfio.online
+
   azure:
     enabled: true
   auth:
