@@ -95,6 +95,9 @@ public class RateLimitFilter  extends OncePerRequestFilter {
             case "/api/v1/account-deletion/confirm" ->
                     new Limit("account-deletion-confirm", 10);
 
+            case "/api/v1/admin/maintenance" ->
+                    new Limit("admin", 5);
+
             default -> null;
         };
     }
