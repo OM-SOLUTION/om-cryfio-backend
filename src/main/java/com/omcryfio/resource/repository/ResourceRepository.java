@@ -135,6 +135,6 @@ public interface ResourceRepository extends JpaRepository<Resource, UUID> {
 
     @Modifying
     @Query(value = "DELETE FROM resources WHERE owner_account_id = :ownerAccountId", nativeQuery = true)
-    int deleteAllByOwner(@Param("accounTId") UUID accountId);
+    int deleteAllByOwner(@Param("ownerAccountId") UUID accountId);
 
 }
