@@ -135,7 +135,7 @@ public class SrpAuthenticationService {
         }
 
         Account account = accountRepository.findById(challenge.accountId())
-                .filter(value -> value.getStatus() == AccountStatus.ACTIVE)
+                .filter(value -> value.isLoginAllowed(Instant.now()))
                 .orElseThrow(this::invalidCredentials);
 
         AccountSrpCredential credential = accountSrpCredentialRepository.findById(account.getId())
@@ -195,7 +195,9 @@ public class SrpAuthenticationService {
                 expectedClientProof,
                 sharedSecret
         );
-
+        if(account.getStatus() == AccountStatus.DELETION_PENDING){
+            account.cancelDeletion();
+        }
         Instant now = Instant.now();
 
         SessionTokenService.RefreshToken refreshToken =
@@ -229,7 +231,7 @@ public class SrpAuthenticationService {
     private LoginMaterial findLoginMaterial(String normalizedEmail) {
         Optional<Account> account = accountRepository.findByEmail(normalizedEmail);
 
-        if (account.isEmpty() || account.get().getStatus() != AccountStatus.ACTIVE) {
+        if (account.isEmpty() || !account.get().isLoginAllowed(Instant.now())) {
             return fakeLoginMaterial(normalizedEmail);
         }
 
@@ -317,6 +319,7 @@ public class SrpAuthenticationService {
     private ApiException invalidCredentials(){
         return new ApiException(ErrorCode.UNAUTHORIZED,"Invalid email or password");
     }
+
     private ApiException loginAttemptsExceeded(){
         return new ApiException(ErrorCode.LOGIN_ATTEMPTS_EXCEEDED,"Too many failed login attempts. Please try again later");
     }

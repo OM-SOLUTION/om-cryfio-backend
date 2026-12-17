@@ -34,7 +34,9 @@ public class PublicRequestSizeFilter extends OncePerRequestFilter {
     private static final Set<String> PROTECTED_PATHS = Set.of(
             "/api/v1/auth/srp/start",
             "/api/v1/auth/srp/finish",
-            "/api/v1/auth/refresh"
+            "/api/v1/auth/refresh",
+            "/api/v1/account-deletion/request",
+            "/api/v1/account-deletion/confirm"
     );
     private final ObjectMapper objectMapper;
 

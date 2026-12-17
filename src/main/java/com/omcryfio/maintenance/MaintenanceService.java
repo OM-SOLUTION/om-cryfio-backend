@@ -67,6 +67,14 @@ public class MaintenanceService {
         }
     }
 
+    public void enable(String message){
+        redisTemplate.opsForValue().set(MAINTENANCE_KEY,message == null ? "" : message.trim());
+    }
+
+    public void disable(){
+        redisTemplate.delete(MAINTENANCE_KEY);
+    }
+
     private void markRecentlyActive() {
         Instant now = Instant.now();
         if (now.isBefore(lastMarkedAt.plus(MARK_INTERVAL))) {

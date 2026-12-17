@@ -22,6 +22,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class MaintenanceFilter extends OncePerRequestFilter {
     static final String STATUS_PATH = "/api/v1/status";
+    static final String ADMIN_PATH_PREFIX = "/api/v1/admin/";
     static final long RETRY_AFTER_SECONDS = 120;
     private final MaintenanceService maintenanceService;
     private final ObjectMapper objectMapper;
@@ -29,7 +30,9 @@ public class MaintenanceFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getServletPath();
-        return !path.startsWith("/api/") || path.equals(STATUS_PATH);
+        return !path.startsWith("/api/") ||
+                path.equals(STATUS_PATH) ||
+                path.startsWith(ADMIN_PATH_PREFIX);
     }
 
     @Override

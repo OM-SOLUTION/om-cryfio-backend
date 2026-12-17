@@ -1,0 +1,9 @@
+Confirm account deletion
+
+Your OM-Cryfio account deletion code is: {{code}}
+
+This code expires in {{expiresInMinutes}} minutes. Never share it with anyone. OM-Cryfio will never ask you for it.
+
+After you confirm, your account is locked and all your files are permanently deleted after 30 days. Log in again before then to cancel the deletion.
+
+If you didn't ask to delete your OM-Cryfio account, ignore this email and your account stays active.
