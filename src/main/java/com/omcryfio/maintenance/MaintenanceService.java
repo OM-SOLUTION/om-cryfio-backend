@@ -98,6 +98,13 @@ public class MaintenanceService {
         redisTemplate.delete(MAINTENANCE_KEY);
     }
 
+    public Optional<String> readStateForAdmin(){
+        String value = redisTemplate.opsForValue().get(MAINTENANCE_KEY);
+        if(value == null){
+            return  Optional.empty();
+        }
+        return Optional.of(value.isBlank() ? DEFAULT_MESSAGE : value);
+    }
     private void markRecentlyActive() {
         Instant now = Instant.now();
         if (now.isBefore(lastMarkedAt.plus(MARK_INTERVAL))) {

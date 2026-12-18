@@ -10,9 +10,12 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Optional;
 
 
 @Slf4j
@@ -22,6 +25,20 @@ import org.springframework.web.bind.annotation.*;
 public class AdminMaintenanceController {
     private final MaintenanceService maintenanceService;
     private final AdminKeyVerifier adminKeyVerifier;
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<MaintenanceStateResponse>> state(HttpServletRequest httpRequest) {
+        adminKeyVerifier.requireScope(httpRequest, AdminScope.OPS_MAINTENANCE);
+        Optional<String> message = maintenanceService.readStateForAdmin();
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "MAINTENANCE_STATE_RETRIEVED",
+                        "Maintenance state retrieved",
+                        new MaintenanceStateResponse(message.isPresent(), message.orElse(null))
+                ));
+    }
 
     @PostMapping
     public ResponseEntity<ApiResponse<Void>> enable(
@@ -57,5 +74,12 @@ public class AdminMaintenanceController {
             @Size(max = 500, message = "Message cannot exceed 500 characters")
             @Pattern(regexp = "[^\\p{Cntrl}]*",message ="Message cannot contain control characters")
             String message
-    ) {}
+    ) {
+    }
+
+    public record MaintenanceStateResponse(
+            boolean enabled,
+            String message
+    ) {
+    }
 }
