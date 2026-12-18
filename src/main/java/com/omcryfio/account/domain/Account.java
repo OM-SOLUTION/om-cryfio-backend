@@ -47,6 +47,9 @@ public class Account {
     @Column(name = "purge_scheduled_at")
     private Instant purgeScheduledAt;
 
+    @Column(name = "last_login_at", insertable = false, updatable = false)
+    private Instant lastLoginAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

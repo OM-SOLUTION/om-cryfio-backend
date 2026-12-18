@@ -200,6 +200,8 @@ public class SrpAuthenticationService {
         }
         Instant now = Instant.now();
 
+        accountRepository.updateLastLoginAt(account.getId(),now);
+
         SessionTokenService.RefreshToken refreshToken =
                 sessionTokenService.createRefreshToken(now);
 
