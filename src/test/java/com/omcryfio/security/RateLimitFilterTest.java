@@ -48,6 +48,22 @@ class RateLimitFilterTest {
 
     @ParameterizedTest
     @CsvSource({
+            "GET, /api/v1/admin/maintenance",
+            "POST, /api/v1/admin/maintenance",
+            "DELETE, /api/v1/admin/maintenance",
+            "PUT, /api/v1/admin/registration/mode"
+    })
+    void limitsEveryMethodOnAdminPaths(String method, String path) throws Exception {
+        when(limiter.allow("admin", ADDRESS, 120, 60)).thenReturn(true);
+
+        send(method, path);
+
+        verify(limiter).allow("admin", ADDRESS, 120, 60);
+        assertThat(chain.getRequest()).isNotNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
             "GET, /api/v1/auth/srp/start",
             "POST, /api/v1/folders",
             "POST, /api/v1/registrations-other"
