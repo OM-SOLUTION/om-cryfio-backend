@@ -4,6 +4,7 @@ import com.omcryfio.admin.dto.AdminAuditEventResponse;
 import com.omcryfio.admin.dto.AdminPageResponse;
 import com.omcryfio.audit.AuditAction;
 import com.omcryfio.audit.AuditEventRepository;
+import com.omcryfio.audit.AuditEventSpecifications;
 import com.omcryfio.audit.AuditResult;
 import com.omcryfio.common.exception.ApiException;
 import com.omcryfio.common.exception.ErrorCode;
@@ -52,14 +53,16 @@ public class AdminAuditService {
                 )
         );
         return AdminPageResponse.of(
-                auditEventRepository.search(
-                        action,
-                        blankToNull(keyName),
-                        blankToNull(actingUser),
-                        targetAccountId,
-                        result,
-                        from,
-                        to,
+                auditEventRepository.findAll(
+                        AuditEventSpecifications.matching(
+                                action,
+                                blankToNull(keyName),
+                                blankToNull(actingUser),
+                                targetAccountId,
+                                result,
+                                from,
+                                to
+                        ),
                         pageable
                 ).map(AdminAuditEventResponse::from)
         );
