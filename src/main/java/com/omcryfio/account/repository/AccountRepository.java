@@ -1,7 +1,10 @@
 package com.omcryfio.account.repository;
 
 import com.omcryfio.account.domain.Account;
+import com.omcryfio.account.domain.enums.AccountStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -49,6 +52,24 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
                 LIMIT :limit
             """, nativeQuery = true)
     List<UUID> findDueForPurge(@Param("now") Instant now, @Param("limit") int limit);
+
+    @Query("""
+                SELECT account FROM Account account 
+                WHERE (:status IS NULL OR account.status = :status)
+                AND (:emailPattern IS NULL OR account.email LIKE :emailPattern ESCAPE '\\')
+            """)
+    Page<Account> searchForAdmin(
+            @Param("status") AccountStatus status,
+            @Param("emailPattern") String emailPattern,
+            Pageable pageable
+    );
+
+    @Modifying
+    @Query(value = "UPDATE accounts SET last_login_at = :loggedInAt WHERE id = :accountId", nativeQuery = true)
+    int updateLastLoginAt(
+            @Param("accountId") UUID accountId,
+            @Param("loggedInAt") Instant loggedInAt
+    );
 
 
 }
