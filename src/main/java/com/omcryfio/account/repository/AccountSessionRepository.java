@@ -62,4 +62,10 @@ public interface AccountSessionRepository extends JpaRepository<AccountSession, 
                 WHERE session.account.id = :accountId AND session.revokedAt IS NULL 
             """)
     int revokeAllForAccount(@Param("accountId") UUID accountId, @Param("now") Instant now);
+
+    @Query("""
+                SELECT COUNT(DISTINCT  session.account.id) FROM AccountSession  session
+                WHERE  session.lastActivityAt >= :since
+            """)
+    long countDistinctAccountsActiveSince(@Param("since") Instant since);
 }
