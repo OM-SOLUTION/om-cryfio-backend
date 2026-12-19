@@ -4,10 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.omcryfio.authentication.session.JwtSessionAuthenticationFilter;
 import com.omcryfio.common.api.ApiResponse;
 import com.omcryfio.common.exception.ErrorCode;
+import com.omcryfio.security.AdminKeyVerifier;
 import com.omcryfio.security.RateLimitFilter;
 import com.omcryfio.security.RequestRateLimiter;
+import com.omcryfio.security.admin.AdminKeyFilter;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,6 +35,7 @@ public class SecurityConfig {
             HttpSecurity http,
             JwtSessionAuthenticationFilter jwtSessionAuthenticationFilter,
             RequestRateLimiter requestRateLimiter,
+            AdminKeyVerifier adminKeyVerifier,
             ObjectMapper objectMapper
     ) throws Exception {
         http
@@ -80,8 +82,8 @@ public class SecurityConfig {
                                         "/api/v1/account-deletion/confirm"
                                 )
                                 .permitAll()
-                                .requestMatchers("/api/v1/admin/maintenance")
-                                .permitAll()
+                                .requestMatchers("/api/v1/admin/**")
+                                .hasAuthority(AdminKeyFilter.ADMIN_AUTHORITY)
                                 .anyRequest()
 
                                 .authenticated()
@@ -89,6 +91,7 @@ public class SecurityConfig {
                 )
                 .addFilterBefore(jwtSessionAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new RateLimitFilter(requestRateLimiter, objectMapper), JwtSessionAuthenticationFilter.class)
+                .addFilterAfter(new AdminKeyFilter(adminKeyVerifier,objectMapper), RateLimitFilter.class)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable).exceptionHandling(exception -> exception
                         .authenticationEntryPoint((request, response, authenticationException) -> {
@@ -110,6 +113,7 @@ public class SecurityConfig {
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource(
             @Value("${omcryfio.cors.allowed-origins:}") List<String> allowedOrigins
@@ -120,7 +124,7 @@ public class SecurityConfig {
         configuration.setAllowedHeaders(List.of("Content-Type"));
         configuration.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/api/v1/account-deletion/**",configuration);
-        return  source;
+        source.registerCorsConfiguration("/api/v1/account-deletion/**", configuration);
+        return source;
     }
 }
