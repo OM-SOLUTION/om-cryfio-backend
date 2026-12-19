@@ -65,7 +65,7 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     );
 
     @Modifying
-    @Query(value = "UPDATE accounts SET last_login_at = :loggedIntAt WHERE id = :accountId, nativeQuery = true")
+    @Query(value = "UPDATE accounts SET last_login_at = :loggedInAt WHERE id = :accountId", nativeQuery = true)
     int updateLastLoginAt(
             @Param("accountId") UUID accountId,
             @Param("loggedInAt") Instant loggedInAt
