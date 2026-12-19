@@ -1,13 +1,18 @@
 package com.omcryfio.maintenance;
 
+import com.omcryfio.audit.AuditAction;
+import com.omcryfio.audit.AuditService;
+import com.omcryfio.security.admin.AdminCaller;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 
 @Slf4j
@@ -21,8 +26,10 @@ public class MaintenanceService {
     private static final Duration MARK_INTERVAL = Duration.ofMinutes(1);
 
     private final StringRedisTemplate redisTemplate;
+    private final AuditService auditService;
     private final Instant startedAt = Instant.now();
     private volatile Instant lastMarkedAt = Instant.EPOCH;
+
 
     /**
      * Returns the maintenance message when maintenance is on, or empty when it is off.
@@ -67,14 +74,37 @@ public class MaintenanceService {
         }
     }
 
-    public void enable(String message){
-        redisTemplate.opsForValue().set(MAINTENANCE_KEY,message == null ? "" : message.trim());
+    @Transactional
+    public void enable(String message, AdminCaller caller) {
+        String trimmed = message == null ? "" : message.trim();
+        auditService.record(
+                caller,
+                AuditAction.MAINTENANCE_ENABLED,
+                null,
+                Map.of("message", trimmed)
+        );
+        redisTemplate.opsForValue().set(MAINTENANCE_KEY, trimmed);
+
     }
 
-    public void disable(){
+    @Transactional
+    public void disable(AdminCaller caller) {
+        auditService.record(
+                caller,
+                AuditAction.MAINTENANCE_DISABLED,
+                null,
+                Map.of()
+        );
         redisTemplate.delete(MAINTENANCE_KEY);
     }
 
+    public Optional<String> readStateForAdmin(){
+        String value = redisTemplate.opsForValue().get(MAINTENANCE_KEY);
+        if(value == null){
+            return  Optional.empty();
+        }
+        return Optional.of(value.isBlank() ? DEFAULT_MESSAGE : value);
+    }
     private void markRecentlyActive() {
         Instant now = Instant.now();
         if (now.isBefore(lastMarkedAt.plus(MARK_INTERVAL))) {
