@@ -6,6 +6,7 @@ import com.omcryfio.security.admin.AdminCaller;
 import com.omcryfio.security.admin.AdminScope;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -54,7 +55,7 @@ public class AdminMaintenanceController {
 
     public record MaintenanceRequest(
             @Size(max = 500, message = "Message cannot exceed 500 characters")
+            @Pattern(regexp = "[^\\p{Cntrl}]*",message ="Message cannot contain control characters")
             String message
-    ) {
-    }
+    ) {}
 }

@@ -26,7 +26,7 @@ public class AuditService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(AdminCaller caller, AuditAction action, UUID targetAccountId, Map<String, ?> details) {
-        auditEventRepository.save(AuditEvent.create(
+        auditEventRepository.saveAndFlush(AuditEvent.create(
                 caller.keyName(),
                 caller.actingUser(),
                 action, targetAccountId,
@@ -42,7 +42,7 @@ public class AuditService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordSystem(AuditAction action, UUID targetAccountId, Map<String, ?> details) {
-        auditEventRepository.save(
+        auditEventRepository.saveAndFlush(
                 AuditEvent.create(
                         SYSTEM_KEY,
                         null,
