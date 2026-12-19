@@ -14,7 +14,7 @@ public record AdminAccountSummaryResponse(
         Instant createdAt,
         Instant activatedAt,
         Instant lastLoginAt,
-        Instant purgeScheduleAt
+        Instant purgeScheduledAt
 ) {
     public static AdminAccountSummaryResponse from(Account account){
         return new AdminAccountSummaryResponse(
