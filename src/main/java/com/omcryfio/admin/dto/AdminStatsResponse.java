@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.Map;
 
 public record AdminStatsResponse(
-        Map<AccountStatus,Long> accountStatusLongMap,
+        Map<AccountStatus,Long> accountsByStatus,
         long newAccountsLast7Days,
         long newAccountsLast30Days,
         long activeUsersLast7Days,
