@@ -70,6 +70,13 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
             @Param("accountId") UUID accountId,
             @Param("loggedInAt") Instant loggedInAt
     );
+    interface StatusCode{
+        AccountStatus getStatus();
+            long getTotal();
+    }
+    @Query("SELECT account.status AS status, COUNT(account) AS total FROM Account account GROUP BY account.status")
+    List<StatusCode> countGroupedByStatus();
 
+    long countByActivatedAtGreaterThanEqual(Instant since);
 
 }
