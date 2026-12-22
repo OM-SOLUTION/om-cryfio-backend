@@ -24,7 +24,7 @@ public enum ErrorCode {
     INVITE_CODE_INVALID(HttpStatus.FORBIDDEN,"A valid invite code is required to register"),
     QUOTA_EXCEEDED(HttpStatus.CONFLICT,"Storage quota would be exceeded"),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED,"Method not allowed"),
-
+    REGISTRATION_CLOSED(HttpStatus.FORBIDDEN,"Registration is currently closed"),
     ;
     private final HttpStatus status;
     private final String defaultMessage;
