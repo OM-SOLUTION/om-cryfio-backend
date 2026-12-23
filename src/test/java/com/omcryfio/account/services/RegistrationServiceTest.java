@@ -6,6 +6,7 @@ import com.omcryfio.account.domain.AccountEncryptionMaterial;
 import com.omcryfio.account.domain.AccountProfile;
 import com.omcryfio.account.domain.AccountSrpCredential;
 import com.omcryfio.account.domain.enums.AccountStatus;
+import com.omcryfio.account.domain.enums.RegistrationMode;
 import com.omcryfio.account.dto.CompleteRegistrationResponse;
 import com.omcryfio.account.dto.PrepareRegistrationRequest;
 import com.omcryfio.account.dto.UploadEncryptionMaterialRequest;
@@ -36,6 +37,7 @@ import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.omcryfio.account.services.RegistrationSettingsFixture.settings;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -62,9 +64,10 @@ class RegistrationServiceTest {
     private final RegistrationTokenService tokens = mock(RegistrationTokenService.class);
     private final AccountEncryptionMaterialRepository materials = mock(AccountEncryptionMaterialRepository.class);
     private final AccountSrpCredentialRepository credentials = mock(AccountSrpCredentialRepository.class);
+    private final RegistrationSettingsService registrationSettings = mock(RegistrationSettingsService.class);
     private final RegistrationService service = new RegistrationService(accounts, profiles, verifications, encoder,
             generator, sender, tokens, materials, credentials,
-            new RegistrationInviteValidator(true, "invite"));
+            new RegistrationInviteValidator(registrationSettings));
 
     private final UUID accountId = UUID.randomUUID();
 
@@ -72,6 +75,7 @@ class RegistrationServiceTest {
     void startTransactionSynchronization() {
         TransactionSynchronizationManager.initSynchronization();
         when(generator.generate()).thenReturn("123456");
+        when(registrationSettings.current()).thenReturn(settings(RegistrationMode.INVITE_ONLY, "invite"));
     }
 
     @AfterEach
@@ -124,6 +128,14 @@ class RegistrationServiceTest {
     @Test
     void aBadInviteCodeTouchesNothing() {
         assertError(() -> service.prepare(signup(null, "wrong")), ErrorCode.INVITE_CODE_INVALID);
+        verifyNoInteractions(accounts, profiles, verifications, sender);
+    }
+
+    @Test
+    void closedRegistrationTouchesNothing() {
+        when(registrationSettings.current()).thenReturn(settings(RegistrationMode.CLOSED, "invite"));
+
+        assertError(() -> service.prepare(signup(null, "invite")), ErrorCode.REGISTRATION_CLOSED);
         verifyNoInteractions(accounts, profiles, verifications, sender);
     }
 
