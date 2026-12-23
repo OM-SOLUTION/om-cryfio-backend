@@ -1,28 +1,33 @@
 spring:
-
   datasource:
-    url: jdbc:postgresql://postgres:5432/cryfio_test
-    username: cryfio_test
-    password: ${TEST_DB_PASSWORD}
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:15432/omcryfio_test}
+    username: ${TEST_DB_USERNAME:omcryfio_test}
+    password: ${TEST_DB_PASSWORD:local-test-db-password}
 
   data:
     redis:
-      host: redis
-      port: 6379
+      host: ${TEST_REDIS_HOST:localhost}
+      port: ${TEST_REDIS_PORT:16379}
 
 authentication:
-  fake-salt-secret: ${TEST_AUTH_FAKE_SALT_SECRET}
-  jwt-secret: ${TEST_AUTH_JWT_SECRET}
-
-storage:
-  garage:
-    endpoint: http://garage:3900
-    presigner-endpoint: ${TEST_GARAGE_PRESIGNER_ENDPOINT:http://localhost:13900}
-    region: garage
-    access-key: ${TEST_GARAGE_ACCESS_KEY}
-    secret-key: ${TEST_GARAGE_SECRET_KEY}
-    bucket: cryfio-test
+  fake-salt-secret: ${TEST_AUTH_FAKE_SALT_SECRET:local-test-fake-salt-secret}
+  jwt-secret: ${TEST_AUTH_JWT_SECRET:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA}
 
 omcryfio:
+  auth:
+    refresh-proof-uri: http://localhost:8080/api/v1/auth/refresh
+
   registration:
     invite-only: false
+
+  verification:
+    scheduler-enabled: false
+
+  upload-cleanup:
+    scheduler-enabled: false
+
+  recycle-bin-purge:
+    scheduler-enabled: false
+
+  mail:
+    resend-enabled: false
