@@ -5,8 +5,10 @@ import com.omcryfio.admin.dto.AdminAccountDetailResponse;
 import com.omcryfio.admin.dto.AdminAccountSummaryResponse;
 import com.omcryfio.admin.dto.AdminPageResponse;
 import com.omcryfio.admin.services.AdminAccountService;
+import com.omcryfio.admin.services.AdminSessionService;
 import com.omcryfio.common.api.ApiResponse;
 import com.omcryfio.security.AdminKeyVerifier;
+import com.omcryfio.security.admin.AdminCaller;
 import com.omcryfio.security.admin.AdminScope;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ import java.util.UUID;
 public class AdminAccountController {
     private final AdminKeyVerifier adminKeyVerifier;
     private final AdminAccountService adminAccountService;
+    private final AdminSessionService adminSessionService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<AdminPageResponse<AdminAccountSummaryResponse>>> search(
@@ -48,7 +51,7 @@ public class AdminAccountController {
             HttpServletRequest request,
             @PathVariable UUID accountId
     ) {
-        adminKeyVerifier.requireScope(request,AdminScope.ACCOUNTS_READ);
+        adminKeyVerifier.requireScope(request, AdminScope.ACCOUNTS_READ);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(
@@ -58,4 +61,25 @@ public class AdminAccountController {
                         adminAccountService.get(accountId)
                 ));
     }
+
+    @DeleteMapping("/{accountId}/sessions")
+    public ResponseEntity<ApiResponse<RevokeSessionsResponse>> revokeSessions(
+            HttpServletRequest request,
+            @PathVariable UUID accountId
+    ) {
+        AdminCaller caller = adminKeyVerifier.requireScope(request, AdminScope.ACCOUNTS_SUSPEND);
+        int revokedSessions = adminSessionService.revokeAllSessions(accountId, caller);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(
+                        HttpStatus.OK.value(),
+                        "ADMIN_ACCOUNT_SESSIONS_REVOKED",
+                        "Account sessions revoked",
+                        new RevokeSessionsResponse(revokedSessions)
+                ));
+    }
+
+    public record RevokeSessionsResponse(
+            int revokedSessions
+    ) {}
 }
