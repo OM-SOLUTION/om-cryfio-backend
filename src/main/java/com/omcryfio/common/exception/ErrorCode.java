@@ -25,6 +25,7 @@ public enum ErrorCode {
     QUOTA_EXCEEDED(HttpStatus.CONFLICT,"Storage quota would be exceeded"),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED,"Method not allowed"),
     REGISTRATION_CLOSED(HttpStatus.FORBIDDEN,"Registration is currently closed"),
+    ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "Your account is suspended. Contact support."),
     ;
     private final HttpStatus status;
     private final String defaultMessage;

@@ -34,4 +34,14 @@ public interface FileVerificationJobRepository extends JpaRepository<FileVerific
                 WHERE job.id = :jobId
             """)
     Optional<FileVerificationJob> findForUpdate(@Param("jobId") UUID jobId);
+
+    @Query(value = """
+                SELECT j.* FROM file_verification_jobs j JOIN file_versions fv ON fv.id = j.file_version_id
+                JOIN  resources r ON r.id = fv.resource_id
+                WHERE r.owner_account_id = :accountId 
+                    AND j.status IN ('PENDING','IN_PROGRESS')
+                ORDER BY j.id
+                FOR UPDATE OF j
+            """,nativeQuery = true)
+    List<FileVerificationJob> findUnfinishedByOwnerForUpdate(@Param("accountId") UUID accountId);
 }

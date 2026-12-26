@@ -137,6 +137,16 @@ public class FileVerificationJob {
         finishClaim(token, now, VerificationJobStatus.FAILED);
     }
 
+    public void cancelForSuspension(Instant now) {
+        if (this.status != VerificationJobStatus.PENDING && this.status != VerificationJobStatus.IN_PROGRESS) {
+            throw new IllegalStateException("Verification job is not in progress");
+        }
+        this.status = VerificationJobStatus.FAILED;
+        this.claimToken = null;
+        this.claimExpiresAt = null;
+        this.updatedAt = Objects.requireNonNull(now, "Cancellation time is required");
+    }
+
     private void finishClaim(
             UUID token,
             Instant now,

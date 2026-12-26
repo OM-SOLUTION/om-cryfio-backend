@@ -2,6 +2,7 @@ package com.omcryfio.resource.services;
 
 import com.azure.storage.blob.models.BlobStorageException;
 import com.omcryfio.account.domain.Account;
+import com.omcryfio.account.domain.enums.AccountStatus;
 import com.omcryfio.account.repository.AccountRepository;
 import com.omcryfio.account.services.Base64ValueDecoder;
 import com.omcryfio.common.exception.ApiException;
@@ -65,7 +66,9 @@ public class UploadService {
         return Objects.requireNonNull(transaction.execute(status -> {
             Account uploader = accountRepository.findByIdForUpdate(accountId)
                     .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
-
+            if (uploader.getStatus() != AccountStatus.ACTIVE) {
+                throw new ApiException(ErrorCode.UNAUTHORIZED, "Account is not active");
+            }
             Resource parentFolder = findDestinationFolder(request.parentFolderId(), accountId);
 
             Account owner = parentFolder == null ? uploader : parentFolder.getOwner();
@@ -178,6 +181,11 @@ public class UploadService {
 
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         return Objects.requireNonNull(transaction.execute(status -> {
+            Account account = accountRepository.findByIdForUpdate(accountId)
+                    .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+            if (account.getStatus() != AccountStatus.ACTIVE) {
+                throw new ApiException(ErrorCode.UNAUTHORIZED, "Account is not active");
+            }
             FileVersion fileVersion = fileVersionRepository.findForUpdate(versionId, accountId)
                     .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Upload was not found"));
             if (
