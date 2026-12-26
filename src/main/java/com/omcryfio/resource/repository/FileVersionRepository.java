@@ -6,7 +6,6 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -104,6 +103,15 @@ public interface FileVersionRepository extends JpaRepository<FileVersion, UUID> 
                 WHERE fileVersion.resource.owner.id = :ownerAccountId
             """)
     List<String> findStorageObjectKeysByOwnerId(@Param("ownerAccountId") UUID ownerAccountId);
+
+    @Query(value = """
+                SELECT fv.* FROM file_versions fv JOIN resources r ON r.id = fv.resource_id
+                WHERE r.owner_account_id = :accountId
+                    AND fv.status IN ('PENDING_UPLOAD', 'VERIFYING')
+                ORDER BY  fv.id
+                FOR UPDATE OF fv
+            """, nativeQuery = true)
+    List<FileVersion> findUnfinishedByOwnerForUpdate(@Param("accountId") UUID accountId);
 }
 
 
