@@ -1,6 +1,9 @@
 package com.omcryfio.resource.services;
 
 
+import com.omcryfio.account.domain.Account;
+import com.omcryfio.account.domain.enums.AccountStatus;
+import com.omcryfio.account.repository.AccountRepository;
 import com.omcryfio.common.exception.ApiException;
 import com.omcryfio.common.exception.ErrorCode;
 import com.omcryfio.resource.domain.FileVerificationJob;
@@ -23,6 +26,7 @@ import java.util.UUID;
 public class FileVerificationService {
     private final FileVersionRepository fileVersionRepository;
     private final FileVerificationJobRepository verificationJobRepository;
+    private final AccountRepository accountRepository;
 
     @Transactional(readOnly = true)
     public UploadSnapshot getUploadSnapshot(UUID accountId,UUID versionId){
@@ -50,6 +54,12 @@ public class FileVerificationService {
             long checkedSizeBytes,
             String azureETag
     ){
+        Account account = accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED));
+
+        if(account.getStatus() != AccountStatus.ACTIVE){
+            throw new ApiException(ErrorCode.UNAUTHORIZED, "Account is not active");
+        }
         FileVersion fileVersion = fileVersionRepository.findForUpdate(versionId,accountId)
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, "Upload was not found"));
 

@@ -7,6 +7,8 @@ import com.omcryfio.account.domain.enums.AccountStatus;
 import com.omcryfio.account.repository.AccountRepository;
 import com.omcryfio.account.repository.AccountSessionRepository;
 import com.omcryfio.account.repository.AccountSrpCredentialRepository;
+import com.omcryfio.audit.AuditAction;
+import com.omcryfio.audit.AuditService;
 import com.omcryfio.authentication.dto.SrpLoginFinishRequest;
 import com.omcryfio.authentication.dto.SrpLoginFinishResponse;
 import com.omcryfio.authentication.dto.SrpLoginStartRequest;
@@ -30,10 +32,7 @@ import java.math.BigInteger;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -56,10 +55,11 @@ public class SrpAuthenticationService {
     private final DevicePublicKeyValidator devicePublicKeyValidator;
     private final DeviceLoginProofValidator deviceLoginProofValidator;
     private final LoginAttemptLimiter loginAttemptLimiter;
+    private final AuditService auditService;
 
     public SrpLoginStartResponse start(SrpLoginStartRequest request) {
         String normalizedEmail = normalizedEmail(request.email());
-        if(loginAttemptLimiter.isBlocked(normalizedEmail)){
+        if (loginAttemptLimiter.isBlocked(normalizedEmail)) {
             throw loginAttemptsExceeded();
         }
         byte[] clientPublicValueBytes = decodePublicValue(request.clientPublicValue());
@@ -86,7 +86,7 @@ public class SrpAuthenticationService {
         BigInteger serverPublicValue = multiplier
                 .multiply(verifier)
                 .mod(SrpConfiguration.GROUP.getN())
-                .add(SrpConfiguration.GROUP.getG().modPow(serverPrivateValue,SrpConfiguration.GROUP.getN()))
+                .add(SrpConfiguration.GROUP.getG().modPow(serverPrivateValue, SrpConfiguration.GROUP.getN()))
                 .mod(SrpConfiguration.GROUP.getN());
 
         String challengeId = srpLoginChallengeService.create(
@@ -107,18 +107,19 @@ public class SrpAuthenticationService {
                 encode(toFixedLengthBytes(serverPublicValue))
         );
     }
-    @Transactional
+
+    @Transactional(noRollbackFor = AccountSuspendedException.class)
     public SrpLoginFinishResponse finish(SrpLoginFinishRequest request) {
         SrpLoginChallengeService.Challenge challenge = srpLoginChallengeService.consume(request.challengeId())
-                        .orElseThrow(this::invalidCredentials);
-        if(loginAttemptLimiter.isBlocked(challenge.normalizedEmail())){
+                .orElseThrow(this::invalidCredentials);
+        if (loginAttemptLimiter.isBlocked(challenge.normalizedEmail())) {
             throw loginAttemptsExceeded();
         }
         final SrpLoginFinishResponse response;
-        try{
-            response = completeLogin(challenge,request);
+        try {
+            response = completeLogin(challenge, request);
         } catch (ApiException exception) {
-            if(exception.getErrorCode() == ErrorCode.UNAUTHORIZED){
+            if (exception.getErrorCode() == ErrorCode.UNAUTHORIZED) {
                 loginAttemptLimiter.recordFailure(challenge.normalizedEmail());
             }
             throw exception;
@@ -126,28 +127,31 @@ public class SrpAuthenticationService {
         loginAttemptLimiter.reset(challenge.normalizedEmail());
         return response;
     }
+
     private SrpLoginFinishResponse completeLogin(
             SrpLoginChallengeService.Challenge challenge,
             SrpLoginFinishRequest request
-    ){
+    ) {
         if (challenge.accountId() == null) {
             throw invalidCredentials();
         }
 
-        Account account = accountRepository.findById(challenge.accountId())
-                .filter(value -> value.isLoginAllowed(Instant.now()))
-                .orElseThrow(this::invalidCredentials);
+        Account account = accountRepository.findByIdForUpdate(challenge.accountId())
+                .filter(value ->
+                        value.getStatus() == AccountStatus.SUSPENDED ||
+                                value.isLoginAllowed(Instant.now())
+                ).orElseThrow(this::invalidCredentials);
 
         AccountSrpCredential credential = accountSrpCredentialRepository.findById(account.getId())
-                        .orElseThrow(this::invalidCredentials);
+                .orElseThrow(this::invalidCredentials);
 
-        BigInteger clientPublicValue = new BigInteger(1,decodeBase64Url(challenge.clientPublicValue(),"Stored SRP client public value",SrpConfiguration.VERIFIER_BYTES));
+        BigInteger clientPublicValue = new BigInteger(1, decodeBase64Url(challenge.clientPublicValue(), "Stored SRP client public value", SrpConfiguration.VERIFIER_BYTES));
 
-        BigInteger serverPrivateValue = new BigInteger(1,decodeBase64Url(challenge.serverPrivateValue(), "Stored SRP server private value", SrpConfiguration.VERIFIER_BYTES));
+        BigInteger serverPrivateValue = new BigInteger(1, decodeBase64Url(challenge.serverPrivateValue(), "Stored SRP server private value", SrpConfiguration.VERIFIER_BYTES));
 
-        BigInteger serverPublicValue = new BigInteger(1,decodeBase64Url(challenge.serverPublicValue(), "Stored SRP server public value", SrpConfiguration.VERIFIER_BYTES));
+        BigInteger serverPublicValue = new BigInteger(1, decodeBase64Url(challenge.serverPublicValue(), "Stored SRP server public value", SrpConfiguration.VERIFIER_BYTES));
 
-        BigInteger verifier = new BigInteger(1,credential.getSrpVerifier());
+        BigInteger verifier = new BigInteger(1, credential.getSrpVerifier());
 
         BigInteger scramblingParameter = SRP6Util.calculateU(
                 SrpConfiguration.newDigest(),
@@ -195,12 +199,23 @@ public class SrpAuthenticationService {
                 expectedClientProof,
                 sharedSecret
         );
-        if(account.getStatus() == AccountStatus.DELETION_PENDING){
+        if (account.getStatus() == AccountStatus.DELETION_PENDING) {
+            boolean applyDeferredSuspension = account.isSuspendOnReactivation();
             account.cancelDeletion();
+            if (applyDeferredSuspension) {
+                auditService.recordSystem(
+                        AuditAction.ACCOUNT_DEFERRED_SUSPENSION_APPLIED,
+                        account.getId(),
+                        Map.of()
+                );
+            }
+        }
+        if (account.getStatus() == AccountStatus.SUSPENDED) {
+            throw new AccountSuspendedException();
         }
         Instant now = Instant.now();
 
-        accountRepository.updateLastLoginAt(account.getId(),now);
+        accountRepository.updateLastLoginAt(account.getId(), now);
 
         SessionTokenService.RefreshToken refreshToken =
                 sessionTokenService.createRefreshToken(now);
@@ -233,7 +248,13 @@ public class SrpAuthenticationService {
     private LoginMaterial findLoginMaterial(String normalizedEmail) {
         Optional<Account> account = accountRepository.findByEmail(normalizedEmail);
 
-        if (account.isEmpty() || !account.get().isLoginAllowed(Instant.now())) {
+        if (
+                account.isEmpty() ||
+                (
+                    account.get().getStatus() != AccountStatus.SUSPENDED &&
+                    !account.get().isLoginAllowed(Instant.now())
+                )
+        ) {
             return fakeLoginMaterial(normalizedEmail);
         }
 
@@ -281,7 +302,7 @@ public class SrpAuthenticationService {
             byte[] decoded = Base64.getUrlDecoder().decode(value);
 
             if (decoded.length != SrpConfiguration.VERIFIER_BYTES) {
-                throw new ApiException(ErrorCode.INVALID_REQUEST, "SRP client public value must contain exactly "  + SrpConfiguration.VERIFIER_BYTES + " bytes");
+                throw new ApiException(ErrorCode.INVALID_REQUEST, "SRP client public value must contain exactly " + SrpConfiguration.VERIFIER_BYTES + " bytes");
             }
 
             return decoded;
@@ -303,27 +324,29 @@ public class SrpAuthenticationService {
     private static String normalizedEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
-    private byte[] decodeBase64Url(String value, String fieldName, int expectedBytes){
+
+    private byte[] decodeBase64Url(String value, String fieldName, int expectedBytes) {
         try {
             byte[] decoded = Base64.getUrlDecoder().decode(value);
-            if(decoded.length != expectedBytes) {
+            if (decoded.length != expectedBytes) {
                 throw invalidCredentials();
             }
             return decoded;
-        }catch (IllegalArgumentException exception){
+        } catch (IllegalArgumentException exception) {
             throw invalidCredentials();
         }
     }
-    private static byte[] toProofBytes(BigInteger value){
+
+    private static byte[] toProofBytes(BigInteger value) {
         return BigIntegers.asUnsignedByteArray(SrpConfiguration.PROOF_BYTES, value);
     }
 
-    private ApiException invalidCredentials(){
-        return new ApiException(ErrorCode.UNAUTHORIZED,"Invalid email or password");
+    private ApiException invalidCredentials() {
+        return new ApiException(ErrorCode.UNAUTHORIZED, "Invalid email or password");
     }
 
-    private ApiException loginAttemptsExceeded(){
-        return new ApiException(ErrorCode.LOGIN_ATTEMPTS_EXCEEDED,"Too many failed login attempts. Please try again later");
+    private ApiException loginAttemptsExceeded() {
+        return new ApiException(ErrorCode.LOGIN_ATTEMPTS_EXCEEDED, "Too many failed login attempts. Please try again later");
     }
 
     private record LoginMaterial(
@@ -334,5 +357,12 @@ public class SrpAuthenticationService {
             int passwordKdfParallelism,
             int passwordKdfOutputBytes,
             byte[] srpVerifier
-    ) {}
+    ) {
+    }
+
+    private static final class AccountSuspendedException extends ApiException {
+        private AccountSuspendedException() {
+            super(ErrorCode.ACCOUNT_SUSPENDED);
+        }
+    }
 }

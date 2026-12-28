@@ -249,6 +249,19 @@ class UploadServiceTest {
         assertError(() -> service.renewUploadUrls(owner.getId(), pending.getId()), ErrorCode.CONFLICT);
     }
 
+    @Test
+    void aSuspendedAccountGetsNoNewOrRenewedLink() {
+        FileVersion version = renewable(pendingVersion(100));
+        Instant previousExpiry = version.getUploadUrlExpiresAt();
+        owner.requestSuspension();
+
+        assertError(() -> service.initializeUpload(owner.getId(), request(null, 100)), ErrorCode.UNAUTHORIZED);
+        assertError(() -> service.renewUploadUrls(owner.getId(), version.getId()), ErrorCode.UNAUTHORIZED);
+
+        assertNothingSaved();
+        assertThat(version.getUploadUrlExpiresAt()).isEqualTo(previousExpiry);
+    }
+
     // --- helpers
 
     private void link(Instant expiresAt) {

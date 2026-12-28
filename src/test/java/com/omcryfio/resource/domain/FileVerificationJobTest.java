@@ -98,6 +98,23 @@ class FileVerificationJobTest {
         assertThatThrownBy(() -> failed.claim(NOW.plus(CLAIM), CLAIM)).isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void suspensionCancelsAWaitingOrClaimedJobAndMakesItsClaimStale() {
+        FileVerificationJob waiting = job();
+        FileVerificationJob claimed = job();
+        UUID token = claimed.claim(NOW, CLAIM);
+
+        waiting.cancelForSuspension(NOW);
+        claimed.cancelForSuspension(NOW);
+
+        assertThat(waiting.getStatus()).isEqualTo(VerificationJobStatus.FAILED);
+        assertThat(claimed.getStatus()).isEqualTo(VerificationJobStatus.FAILED);
+        assertThat(claimed.getClaimToken()).isNull();
+        assertThat(claimed.getClaimExpiresAt()).isNull();
+        assertThat(claimed.isCurrentClaim(token, NOW)).isFalse();
+        assertThatThrownBy(() -> claimed.cancelForSuspension(NOW)).isInstanceOf(IllegalStateException.class);
+    }
+
     private static FileVerificationJob job() {
         FileVersion version = version();
         version.startVerification("etag");

@@ -7,6 +7,9 @@ import com.omcryfio.account.domain.AccountSrpCredential;
 import com.omcryfio.account.repository.AccountRepository;
 import com.omcryfio.account.repository.AccountSessionRepository;
 import com.omcryfio.account.repository.AccountSrpCredentialRepository;
+import com.omcryfio.account.domain.enums.AccountStatus;
+import com.omcryfio.audit.AuditAction;
+import com.omcryfio.audit.AuditService;
 import com.omcryfio.authentication.dto.SrpLoginFinishRequest;
 import com.omcryfio.authentication.dto.SrpLoginFinishResponse;
 import com.omcryfio.authentication.dto.SrpLoginStartRequest;
@@ -38,6 +41,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -47,6 +51,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** Runs a real SRP client against the service; only storage is mocked. */
@@ -61,6 +66,7 @@ class SrpAuthenticationServiceTest {
     private final AccountSrpCredentialRepository credentials = mock(AccountSrpCredentialRepository.class);
     private final AccountSessionRepository sessions = mock(AccountSessionRepository.class);
     private final LoginAttemptLimiter limiter = mock(LoginAttemptLimiter.class);
+    private final AuditService audit = mock(AuditService.class);
     private final JwtEncoder jwtEncoder = mock(JwtEncoder.class);
     private final InMemoryRedis redis = new InMemoryRedis();
     private final DeviceProofVerifier proofVerifier = new DeviceProofVerifier();
@@ -82,14 +88,15 @@ class SrpAuthenticationServiceTest {
                 new SessionTokenService(jwtEncoder),
                 new DevicePublicKeyValidator(),
                 new DeviceLoginProofValidator(proofVerifier),
-                limiter);
+                limiter,
+                audit);
 
         account = Account.createPending(EMAIL);
         account.markEmailVerified(Instant.now());
         account.activate(Instant.now());
         ReflectionTestUtils.setField(account, "id", UUID.randomUUID());
         when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(account));
-        when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
+        when(accounts.findByIdForUpdate(account.getId())).thenReturn(Optional.of(account));
         when(credentials.findById(account.getId())).thenReturn(Optional.of(credential()));
 
         Jwt jwt = mock(Jwt.class);
@@ -188,6 +195,57 @@ class SrpAuthenticationServiceTest {
         assertError(() -> service.finish(mismatched), ErrorCode.UNAUTHORIZED);
         verify(sessions, never()).save(any());
         verify(limiter).recordFailure(EMAIL);
+    }
+
+    @Test
+    void aSuspendedAccountIsToldSoOnlyAfterProvingThePassword() throws CryptoException {
+        account.requestSuspension();
+        Attempt correct = attempt(EMAIL, PASSWORD);
+        Attempt wrong = attempt(EMAIL, "wrong".getBytes(StandardCharsets.UTF_8));
+
+        assertError(() -> service.finish(finishRequest(wrong, device)), ErrorCode.UNAUTHORIZED);
+        verify(limiter).recordFailure(EMAIL);
+        assertError(() -> service.finish(finishRequest(correct, device)), ErrorCode.ACCOUNT_SUSPENDED);
+
+        verify(limiter).recordFailure(EMAIL);
+        verify(sessions, never()).save(any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void loggingInCancelsAPendingDeletion() throws CryptoException {
+        account.requestDeletion(Instant.now());
+
+        service.finish(finishRequest(attempt(EMAIL, PASSWORD), device));
+
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.ACTIVE);
+        verify(sessions).save(any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void aDeferredSuspensionIsAppliedAtLoginInsteadOfCreatingASession() throws CryptoException {
+        account.requestDeletion(Instant.now());
+        account.requestSuspension();
+
+        assertError(() -> service.finish(finishRequest(attempt(EMAIL, PASSWORD), device)),
+                ErrorCode.ACCOUNT_SUSPENDED);
+
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.SUSPENDED);
+        verify(audit).recordSystem(AuditAction.ACCOUNT_DEFERRED_SUSPENSION_APPLIED, account.getId(), Map.of());
+        verify(sessions, never()).save(any());
+    }
+
+    @Test
+    void aWrongPasswordDoesNotApplyADeferredSuspension() throws CryptoException {
+        account.requestDeletion(Instant.now());
+        account.requestSuspension();
+        Attempt wrong = attempt(EMAIL, "wrong".getBytes(StandardCharsets.UTF_8));
+
+        assertError(() -> service.finish(finishRequest(wrong, device)), ErrorCode.UNAUTHORIZED);
+
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.DELETION_PENDING);
+        verifyNoInteractions(audit);
     }
 
     @Test

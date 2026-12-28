@@ -33,8 +33,12 @@ public class Account {
     @Column(name = "status", nullable = false, length = 32)
     private AccountStatus status;
 
+    @Column(name = "suspend_on_reactivation", nullable = false)
+    private boolean suspendOnReactivation;
+
     @Column(name = "quota_bytes", nullable = false)
     private long quotaBytes;
+
     @Column(name = "email_verified_at")
     private Instant emailVerifiedAt;
 
@@ -108,8 +112,35 @@ public class Account {
         this.activatedAt = Objects.requireNonNull(activatedAt, "Activation time required");
     }
 
-    public void requestDeletion(Instant requestedAt){
-        if(this.status != AccountStatus.ACTIVE){
+    public boolean requestSuspension() {
+        if (this.status == AccountStatus.ACTIVE) {
+            this.status = AccountStatus.SUSPENDED;
+            return false;
+        }
+        if (
+                this.status == AccountStatus.DELETION_PENDING &&
+                        !this.suspendOnReactivation
+        ) {
+            this.suspendOnReactivation = true;
+            return true;
+        }
+        throw new IllegalStateException("Account cannot be suspended in its current state");
+    }
+
+    public boolean clearSuspension() {
+        if (this.status == AccountStatus.SUSPENDED) {
+            this.status = AccountStatus.ACTIVE;
+            return false;
+        }
+        if (this.status == AccountStatus.DELETION_PENDING && this.suspendOnReactivation) {
+            this.suspendOnReactivation = false;
+            return true;
+        }
+        throw new IllegalStateException("Account has no suspension to clear");
+    }
+
+    public void requestDeletion(Instant requestedAt) {
+        if (this.status != AccountStatus.ACTIVE) {
             throw new IllegalStateException("Only an active account can be deleted");
         }
         this.status = AccountStatus.DELETION_PENDING;
@@ -117,16 +148,20 @@ public class Account {
         this.purgeScheduledAt = requestedAt.plus(DELETION_GRACE_PERIOD);
     }
 
-    public void cancelDeletion(){
-        if(this.status != AccountStatus.DELETION_PENDING){
+    public void cancelDeletion() {
+        if (this.status != AccountStatus.DELETION_PENDING) {
             throw new IllegalStateException("Account deletion is not pending");
         }
-        this.status = AccountStatus.ACTIVE;
+        this.status = this.suspendOnReactivation
+                ? AccountStatus.SUSPENDED
+                : AccountStatus.ACTIVE;
+        this.suspendOnReactivation = false;
         this.deletionRequestedAt = null;
         this.purgeScheduledAt = null;
     }
-    public boolean isLoginAllowed(Instant now){
-        if(this.status == AccountStatus.ACTIVE){
+
+    public boolean isLoginAllowed(Instant now) {
+        if (this.status == AccountStatus.ACTIVE) {
             return true;
         }
         return this.status == AccountStatus.DELETION_PENDING &&
@@ -135,14 +170,15 @@ public class Account {
     }
 
 
-    public boolean isPendingRegistrationExpired(Instant now){
-        Objects.requireNonNull(now,"Current time is required");
-        if(status != AccountStatus.PENDING_REGISTRATION){
+    public boolean isPendingRegistrationExpired(Instant now) {
+        Objects.requireNonNull(now, "Current time is required");
+        if (status != AccountStatus.PENDING_REGISTRATION) {
             return false;
         }
         Instant phaseStartedAt = emailVerifiedAt != null ? emailVerifiedAt : Objects.requireNonNull(createdAt, "Account must be persisted first");
         return !now.isBefore(phaseStartedAt.plus(REGISTRATION_PHASE_TTL));
     }
+
     @PrePersist
     private void onCreate() {
         Instant now = Instant.now();
