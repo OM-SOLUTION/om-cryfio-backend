@@ -1,11 +1,14 @@
 package com.omcryfio.resource.services;
 
+import com.omcryfio.account.domain.Account;
+import com.omcryfio.account.repository.AccountRepository;
 import com.omcryfio.common.exception.ErrorCode;
 import com.omcryfio.resource.domain.FileVerificationJob;
 import com.omcryfio.resource.domain.FileVersion;
 import com.omcryfio.resource.domain.enums.FileVersionStatus;
 import com.omcryfio.resource.repository.FileVerificationJobRepository;
 import com.omcryfio.resource.repository.FileVersionRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -22,10 +25,17 @@ import static org.mockito.Mockito.when;
 
 class FileVerificationServiceTest {
 
+    private final AccountRepository accounts = mock(AccountRepository.class);
     private final FileVersionRepository versions = mock(FileVersionRepository.class);
     private final FileVerificationJobRepository jobs = mock(FileVerificationJobRepository.class);
-    private final FileVerificationService service = new FileVerificationService(versions, jobs);
-    private final UUID accountId = UUID.randomUUID();
+    private final FileVerificationService service = new FileVerificationService(versions, jobs, accounts);
+    private final Account owner = account();
+    private final UUID accountId = owner.getId();
+
+    @BeforeEach
+    void setUp() {
+        when(accounts.findByIdForUpdate(accountId)).thenReturn(Optional.of(owner));
+    }
 
     @Test
     void startingMovesTheUploadToVerifyingAndCreatesOneJob() {
@@ -81,6 +91,17 @@ class FileVerificationServiceTest {
 
         assertError(() -> service.getUploadSnapshot(accountId, version.getId()), ErrorCode.CONFLICT);
         assertError(() -> start(version, "objects/blob", 100, "etag"), ErrorCode.CONFLICT);
+    }
+
+    @Test
+    void aSuspendedAccountCannotStartVerification() {
+        FileVersion version = stored(pendingVersion(100));
+        owner.requestSuspension();
+
+        assertError(() -> start(version, "objects/blob", 100, "etag"), ErrorCode.UNAUTHORIZED);
+
+        assertThat(version.getStatus()).isEqualTo(FileVersionStatus.PENDING_UPLOAD);
+        verify(jobs, never()).save(any());
     }
 
     @Test

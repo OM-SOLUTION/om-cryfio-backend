@@ -71,6 +71,62 @@ class AccountTest {
         assertThat(account.isPendingRegistrationExpired(NOW.plus(Account.REGISTRATION_PHASE_TTL))).isFalse();
     }
 
+    @Test
+    void suspendingAnActiveAccountIsImmediateAndReversible() {
+        Account account = activeAccount();
+
+        assertThat(account.requestSuspension()).isFalse();
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.SUSPENDED);
+        assertThat(account.isLoginAllowed(NOW)).isFalse();
+        assertThatThrownBy(account::requestSuspension).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> account.requestDeletion(NOW)).isInstanceOf(IllegalStateException.class);
+
+        assertThat(account.clearSuspension()).isFalse();
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.ACTIVE);
+        assertThatThrownBy(account::clearSuspension).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void suspendingDuringDeletionWaitsUntilTheDeletionIsCancelled() {
+        Account account = activeAccount();
+        account.requestDeletion(NOW);
+
+        assertThat(account.requestSuspension()).isTrue();
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.DELETION_PENDING);
+        assertThatThrownBy(account::requestSuspension).isInstanceOf(IllegalStateException.class);
+
+        account.cancelDeletion();
+
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.SUSPENDED);
+        assertThat(account.isSuspendOnReactivation()).isFalse();
+        assertThat(account.getPurgeScheduledAt()).isNull();
+    }
+
+    @Test
+    void aClearedDeferredSuspensionLetsTheAccountReactivate() {
+        Account account = activeAccount();
+        account.requestDeletion(NOW);
+        account.requestSuspension();
+
+        assertThat(account.clearSuspension()).isTrue();
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.DELETION_PENDING);
+        assertThatThrownBy(account::clearSuspension).isInstanceOf(IllegalStateException.class);
+        account.cancelDeletion();
+
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.ACTIVE);
+    }
+
+    @Test
+    void aPendingRegistrationCannotBeSuspended() {
+        assertThatThrownBy(() -> verifiedAccount().requestSuspension()).isInstanceOf(IllegalStateException.class);
+    }
+
+    private static Account activeAccount() {
+        Account account = verifiedAccount();
+        account.activate(NOW);
+        return account;
+    }
+
     private static Account verifiedAccount() {
         Account account = Account.createPending("user@example.com");
         account.markEmailVerified(NOW);

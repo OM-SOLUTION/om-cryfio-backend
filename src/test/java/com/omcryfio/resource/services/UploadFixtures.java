@@ -24,6 +24,8 @@ final class UploadFixtures {
 
     static Account account() {
         Account account = Account.createPending("owner@example.com");
+        account.markEmailVerified(Instant.now());
+        account.activate(Instant.now());
         ReflectionTestUtils.setField(account, "id", UUID.randomUUID());
         return account;
     }
