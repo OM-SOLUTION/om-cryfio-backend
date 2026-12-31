@@ -11,7 +11,7 @@ public record NotificationResponse(
         NotificationType type,
         String title,
         String body,
-        Instant craetedAt,
+        Instant createdAt,
         Instant readAt
 ) {
     public static NotificationResponse from(UserNotification notification) {
