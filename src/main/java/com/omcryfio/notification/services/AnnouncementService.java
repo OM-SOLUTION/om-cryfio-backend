@@ -9,6 +9,7 @@ import com.omcryfio.common.exception.ErrorCode;
 import com.omcryfio.notification.domain.NotificationAnnouncement;
 import com.omcryfio.notification.domain.enums.NotificationAudience;
 import com.omcryfio.notification.domain.enums.NotificationDeliveryMode;
+import com.omcryfio.notification.dto.AnnouncementStatusResponse;
 import com.omcryfio.notification.dto.CreateAnnouncementRequest;
 import com.omcryfio.notification.dto.CreateAnnouncementResponse;
 import com.omcryfio.notification.repository.NotificationAnnouncementRepository;
@@ -113,6 +114,16 @@ public class AnnouncementService {
                 created.getStatus(),
                 false
         );
+    }
+
+    @Transactional(readOnly = true)
+    public AnnouncementStatusResponse getStatus(UUID announcementId){
+        NotificationAnnouncement announcement = announcementRepository.findById(announcementId)
+                .orElseThrow(() -> new ApiException(
+                        ErrorCode.RESOURCE_NOT_FOUND,
+                        "Announcement not found"
+                ));
+        return AnnouncementStatusResponse.from(announcement);
     }
 
 

@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -53,5 +52,37 @@ public interface NotificationAnnouncementRepository extends JpaRepository<Notifi
             @Param("accountId") UUID accountId
     );
 
-    List<NotificationAnnouncement> title(String title);
+    @Query(value = """
+                SELECT announcemnet.* FROM notification_announcements announcemnet
+                WHERE announcemnet.status = 'PENDING'
+                    AND announcemnet.delivery_mode = 'IN_APP'
+                ORDER BY announcemnet.created_at,announcemnet.id
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED 
+            """, nativeQuery = true)
+    Optional<NotificationAnnouncement> lockNextPendingInApp();
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO user_notifications (id,account_id,notification_type,title,body,created_at,announcement_id)
+            SELECT gen_random_uuid(),recipient.account_id,'ADMIN_ANNOUNCEMENT',announcement.title,announcement.body,CURRENT_TIMESTAMP,announcement.id
+            FROM notification_announcements announcement
+            JOIN notification_announcement_recipients recipient
+                ON recipient.announcement_id = announcement.id
+            WHERE announcement.id = :announcementId
+              AND announcement.status = 'PENDING'
+              AND announcement.delivery_mode = 'IN_APP'
+            ON CONFLICT (announcement_id, account_id) DO NOTHING
+            """, nativeQuery = true)
+    int createInboxItems(@Param("announcementId") UUID announcementId);
+
+    @Modifying
+    @Query(value = """
+            UPDATE notification_announcements 
+            SET status = 'COMPLETED', completed_at = CURRENT_TIMESTAMP
+            WHERE id = :announcementId
+                AND status = 'PENDING'
+                AND delivery_mode = 'IN_APP'
+            """, nativeQuery = true)
+    int markCompleted(@Param("announcementId") UUID announcementId);
 }
